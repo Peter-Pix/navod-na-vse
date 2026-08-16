@@ -94,125 +94,123 @@ export default function NodeDetailPage() {
     }
   };
 
-  if (loading) return <div className="min-h-screen bg-slate-50"><Header /><p className="p-8 text-center">Načítání...</p></div>;
-  if (error || !node) return <div className="min-h-screen bg-slate-50"><Header /><p className="p-8 text-center text-red-500">⚠️ {error}</p></div>;
+  if (loading) return <div className="min-h-screen bg-[var(--bg)]"><Header /><p className="p-8 text-center text-[var(--text-muted)]">Načítání…</p></div>;
+  if (error || !node) return <div className="min-h-screen bg-[var(--bg)]"><Header /><p className="p-8 text-center text-[var(--danger)]">⚠️ {error}</p></div>;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <Header />
-      <main className="p-4 md:p-8">
-        <div className="max-w-4xl mx-auto">
-          <Link href="/feed" className="text-xs font-bold uppercase text-blue-600 hover:underline mb-4 inline-block">
-            ← Zpět na feed
-          </Link>
+      <main className="max-w-3xl mx-auto px-4 py-8">
+        <Link href="/feed" className="text-sm font-medium text-[var(--accent-tech)] hover:underline mb-6 inline-block">
+          ← Zpět na prozkoumání
+        </Link>
 
-          <div className="flex items-start justify-between gap-4 mb-6">
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="px-2 py-0.5 bg-blue-600 text-white text-[10px] font-bold uppercase tracking-widest rounded">
-                  Návod
-                </span>
-                <span className="text-xs text-slate-400 uppercase tracking-widest">
-                  {new Date(node.createdAt).toLocaleDateString('cs-CZ')}
-                </span>
-              </div>
-              <h1 className="text-3xl md:text-4xl font-black uppercase tracking-tighter leading-tight">{node.title}</h1>
-              <div className="flex items-center gap-4 mt-3 text-sm text-slate-500">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-6 h-6 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
-                    {(node.author?.username || '?')[0].toUpperCase()}
-                  </span>
-                  {node.author?.username || 'neznámý'}
-                </span>
-                <span className="flex items-center gap-1">👁 {node.viewCount}</span>
-              </div>
+        {/* Hlavička */}
+        <div className="flex items-start justify-between gap-4 mb-6">
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="tag tag-tech">Návod</span>
+              <span className="text-xs text-[var(--text-muted)]">
+                {new Date(node.createdAt).toLocaleDateString('cs-CZ')}
+              </span>
             </div>
-            <div className="flex flex-col items-center gap-1 bg-white border-2 border-slate-900 rounded-lg px-3 py-2 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
-              <button
-                onClick={() => handleVote(1)}
-                className={`text-xl leading-none ${node.userVote === 1 ? 'text-blue-600' : 'text-slate-400 hover:text-blue-600'}`}
-                aria-label="Hlasovat pro"
-              >
-                ▲
-              </button>
-              <span className="text-lg font-black">{node.votes}</span>
-              <button
-                onClick={() => handleVote(-1)}
-                className={`text-xl leading-none ${node.userVote === -1 ? 'text-red-600' : 'text-slate-400 hover:text-red-600'}`}
-                aria-label="Hlasovat proti"
-              >
-                ▼
-              </button>
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight leading-tight">{node.title}</h1>
+            <div className="flex items-center gap-4 mt-3 text-sm text-[var(--text-muted)]">
+              <span className="flex items-center gap-1.5">
+                <span className="w-6 h-6 rounded-full bg-[var(--bg-secondary)] flex items-center justify-center text-[10px] font-bold text-[var(--text-secondary)]">
+                  {(node.author?.username || '?')[0].toUpperCase()}
+                </span>
+                {node.author?.username || 'anonym'}
+              </span>
+              <span className="flex items-center gap-1">👁 {node.viewCount}</span>
             </div>
           </div>
 
-          {node.metadata?.marketing && (
-            <div className="p-5 bg-gradient-to-r from-blue-50 to-blue-100 border-l-4 border-blue-600 italic text-sm text-slate-700 mb-8 rounded-r-lg">
-              „{node.metadata.marketing}"
-            </div>
-          )}
+          <div className="flex flex-col items-center gap-1 card px-3 py-2">
+            <button
+              onClick={() => handleVote(1)}
+              className={`text-lg leading-none ${node.userVote === 1 ? 'text-[var(--accent-tech)]' : 'text-[var(--text-muted)] hover:text-[var(--accent-tech)]'}`}
+              aria-label="Hlasovat pro"
+            >
+              ▲
+            </button>
+            <span className="text-base font-bold">{node.votes}</span>
+            <button
+              onClick={() => handleVote(-1)}
+              className={`text-lg leading-none ${node.userVote === -1 ? 'text-[var(--danger)]' : 'text-[var(--text-muted)] hover:text-[var(--danger)]'}`}
+              aria-label="Hlasovat proti"
+            >
+              ▼
+            </button>
+          </div>
+        </div>
 
-          <ManualView title={node.title} content={node.content} tags={node.tags} />
+        {node.metadata?.marketing && (
+          <div className="card p-5 border-l-4 border-l-[var(--accent-tech)] mb-6">
+            <p className="text-sm text-[var(--text-secondary)] italic">„{node.metadata.marketing}"</p>
+          </div>
+        )}
 
-          {node.related && node.related.length > 0 && (
-            <div className="mt-8 bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-              <h3 className="text-sm font-black uppercase text-slate-900 tracking-wider mb-4">Související</h3>
-              <div className="flex flex-wrap gap-2">
-                {node.related.map((r) => (
-                  <Link
-                    key={r.id}
-                    href={`/n/${r.id}`}
-                    className="px-3 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-700 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition-colors"
-                  >
-                    {r.name}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
+        <ManualView title={node.title} content={node.content} tags={node.tags} />
 
-          <div className="mt-12">
-            <div className="flex items-center gap-2 mb-5">
-              <span className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center text-sm">💬</span>
-              <h3 className="text-lg font-black uppercase">Komentáře ({node.comments?.length || 0})</h3>
-            </div>
-
-            <form onSubmit={handleComment} className="mb-6 bg-white border-2 border-slate-900 rounded-xl p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-              <textarea
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Přidej komentář nebo návrh na vylepšení..."
-                className="w-full p-3 border-2 border-slate-200 focus:border-blue-500 outline-none rounded-lg resize-none"
-                rows={3}
-              />
-              {commentError && <p className="text-red-600 text-xs mt-2">⚠️ {commentError}</p>}
-              <div className="flex justify-end mt-3">
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-slate-900 text-white text-xs font-bold uppercase rounded-lg hover:bg-slate-700 transition-colors"
+        {/* Související */}
+        {node.related && node.related.length > 0 && (
+          <div className="card p-5 mt-6">
+            <h3 className="manual-section-title">Související cesty</h3>
+            <div className="flex flex-wrap gap-2">
+              {node.related.map((r) => (
+                <Link
+                  key={r.id}
+                  href={`/n/${r.id}`}
+                  className="tag tag-tech hover:opacity-80 transition-opacity"
                 >
-                  Přidat komentář
-                </button>
-              </div>
-            </form>
-
-            <div className="space-y-4">
-              {node.comments?.map((comment) => (
-                <div key={comment.id} className="bg-white border border-slate-200 rounded-xl p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="w-6 h-6 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
-                      {(comment.author?.username || '?')[0].toUpperCase()}
-                    </span>
-                    <span className="text-xs font-bold text-slate-700">{comment.author?.username || 'anonym'}</span>
-                    <span className="text-xs text-slate-400">• {new Date(comment.createdAt).toLocaleDateString('cs-CZ')}</span>
-                  </div>
-                  <p className="text-sm text-slate-700 leading-relaxed">{comment.text}</p>
-                </div>
+                  {r.name}
+                </Link>
               ))}
-              {(!node.comments || node.comments.length === 0) && (
-                <p className="text-center text-slate-400 text-sm py-6">Zatím žádné komentáře. Buď první!</p>
-              )}
             </div>
+          </div>
+        )}
+
+        {/* Komentáře */}
+        <div className="mt-10">
+          <h3 className="text-lg font-bold mb-4">Komentáře ({node.comments?.length || 0})</h3>
+
+          <form onSubmit={handleComment} className="card p-4 mb-6">
+            <textarea
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              placeholder="Přidej komentář nebo návrh na vylepšení…"
+              className="input resize-none"
+              rows={3}
+            />
+            {commentError && <p className="text-[var(--danger)] text-xs mt-2">⚠️ {commentError}</p>}
+            <div className="flex justify-end mt-3">
+              <button type="submit" className="btn btn-primary text-sm">
+                Přidat komentář
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-3">
+            {node.comments?.map((comment) => (
+              <div key={comment.id} className="card p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="w-6 h-6 rounded-full bg-[var(--bg-secondary)] flex items-center justify-center text-[10px] font-bold text-[var(--text-secondary)]">
+                    {(comment.author?.username || '?')[0].toUpperCase()}
+                  </span>
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                    {comment.author?.username || 'anonym'}
+                  </span>
+                  <span className="text-xs text-[var(--text-muted)]">
+                    • {new Date(comment.createdAt).toLocaleDateString('cs-CZ')}
+                  </span>
+                </div>
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{comment.text}</p>
+              </div>
+            ))}
+            {(!node.comments || node.comments.length === 0) && (
+              <p className="text-center text-[var(--text-muted)] text-sm py-6">Zatím žádné komentáře. Buď první!</p>
+            )}
           </div>
         </div>
       </main>

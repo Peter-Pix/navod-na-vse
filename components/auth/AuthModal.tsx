@@ -43,20 +43,23 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-white border-2 border-slate-900 p-6 md:p-8 w-full max-w-md shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
-        <h2 className="text-2xl font-black uppercase mb-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={onClose}>
+      <div
+        className="card p-6 md:p-8 w-full max-w-md shadow-[var(--shadow-lg)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="text-xl font-bold tracking-tight mb-6">
           {mode === 'login' ? 'Přihlášení' : 'Registrace'}
         </h2>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3">
           {mode === 'register' && (
             <input
               type="text"
               placeholder="Uživatelské jméno"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full p-3 border-2 border-slate-300 focus:border-blue-500 outline-none"
+              className="input"
               required
             />
           )}
@@ -65,7 +68,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
             placeholder="Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full p-3 border-2 border-slate-300 focus:border-blue-500 outline-none"
+            className="input"
             required
           />
           <input
@@ -73,31 +76,31 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
             placeholder="Heslo"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full p-3 border-2 border-slate-300 focus:border-blue-500 outline-none"
+            className="input"
             required
           />
 
-          {error && <p className="text-red-500 text-sm">⚠️ {error}</p>}
+          {error && <p className="text-[var(--danger)] text-sm">⚠️ {error}</p>}
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full p-3 bg-blue-600 text-white font-bold uppercase hover:bg-blue-700 disabled:bg-slate-400 transition-all"
+            className="btn btn-primary w-full"
           >
-            {loading ? 'Načítání...' : mode === 'login' ? 'Přihlásit se' : 'Zaregistrovat se'}
+            {loading ? 'Načítání…' : mode === 'login' ? 'Přihlásit se' : 'Zaregistrovat se'}
           </button>
         </form>
 
         <div className="my-4 flex items-center gap-3">
-          <div className="flex-1 h-px bg-slate-300"></div>
-          <span className="text-xs text-slate-400 uppercase">nebo</span>
-          <div className="flex-1 h-px bg-slate-300"></div>
+          <div className="flex-1 h-px bg-[var(--border)]"></div>
+          <span className="text-xs text-[var(--text-muted)]">nebo</span>
+          <div className="flex-1 h-px bg-[var(--border)]"></div>
         </div>
 
         <button
           type="button"
           onClick={() => { window.location.href = '/api/auth/google'; }}
-          className="w-full p-3 bg-white border-2 border-slate-300 text-slate-800 font-bold uppercase hover:bg-slate-50 transition-all flex items-center justify-center gap-2"
+          className="btn btn-ghost w-full"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">
             <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -108,19 +111,15 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
           Přihlásit se přes Google
         </button>
 
-        <p className="mt-4 text-sm text-center">
+        <p className="mt-4 text-sm text-center text-[var(--text-secondary)]">
           {mode === 'login' ? 'Ještě nemáte účet? ' : 'Už máte účet? '}
           <button
             onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
-            className="text-blue-600 font-bold underline"
+            className="text-[var(--accent-tech)] font-semibold hover:underline"
           >
             {mode === 'login' ? 'Registrovat se' : 'Přihlásit se'}
           </button>
         </p>
-
-        <button onClick={onClose} className="mt-4 w-full text-slate-500 text-sm uppercase tracking-widest">
-          Zavřít
-        </button>
       </div>
     </div>
   );

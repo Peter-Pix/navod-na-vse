@@ -46,23 +46,37 @@ export default function Header() {
 
   return (
     <>
-      <header className="flex items-center justify-between py-4 px-4 md:px-8 border-b-2 border-slate-900 bg-white">
-        <Link href="/" className="text-xl md:text-2xl font-black uppercase tracking-tighter">
-          Návod na <span className="text-blue-600">Vše</span>
-        </Link>
-        <nav className="flex items-center gap-4">
-          <Link href="/feed" className="hidden md:block text-xs font-bold uppercase tracking-widest hover:text-blue-600">
-            Prozkoumat
+      <header className="sticky top-0 z-50 border-b border-[var(--border)] bg-[var(--surface)]/80 backdrop-blur-xl">
+        <div className="max-w-5xl mx-auto flex items-center justify-between py-3 px-4 md:px-6">
+          <Link href="/" className="flex items-center gap-2 group">
+            <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--accent-tech)] to-[var(--accent-abstract)] flex items-center justify-center text-white font-black text-sm">
+              N
+            </span>
+            <span className="text-lg font-bold tracking-tight">
+              Návod na <span className="text-[var(--accent-tech)]">Vše</span>
+            </span>
           </Link>
-          <Link href="/archive" className="hidden md:block text-xs font-bold uppercase tracking-widest hover:text-blue-600">
-            Archiv
-          </Link>
-          <UserMenu
-            user={user}
-            onLoginClick={() => setAuthOpen(true)}
-            onLogout={handleLogout}
-          />
-        </nav>
+
+          <nav className="flex items-center gap-1 md:gap-2">
+            <Link
+              href="/feed"
+              className="px-3 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--bg-secondary)] rounded-lg transition-colors"
+            >
+              Prozkoumat
+            </Link>
+            <Link
+              href="/archive"
+              className="hidden md:block px-3 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--bg-secondary)] rounded-lg transition-colors"
+            >
+              Archiv
+            </Link>
+            <UserMenu
+              user={user}
+              onLoginClick={() => setAuthOpen(true)}
+              onLogout={handleLogout}
+            />
+          </nav>
+        </div>
       </header>
       <AuthModal
         isOpen={authOpen}

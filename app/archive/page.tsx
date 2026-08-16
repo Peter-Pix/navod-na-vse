@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Header from '@/components/Header';
 
 interface FeedItem {
   id: string;
@@ -32,7 +33,7 @@ export default function ArchivePage() {
       }
     }
     fetchManuals();
-  }, [search, selectedTag]);
+  }, []);
 
   const filtered = manuals.filter((m) => {
     const q = search.toLowerCase();
@@ -41,69 +42,66 @@ export default function ArchivePage() {
     return matchesSearch && matchesTag;
   });
 
-  const allTags = Array.from(new Set(manuals.flatMap((m) => m.tags)));
+  const allTags = Array.from(new Set(manuals.flatMap((m) => m.tags))).sort();
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900 p-4 md:p-8 font-mono">
-      <div className="max-w-4xl mx-auto">
-        <header className="mb-12 flex justify-between items-end">
-          <div>
-            <h1 className="text-4xl font-black uppercase tracking-tighter">
-              Archiv <span className="text-blue-600">Vědění</span>
-            </h1>
-            <p className="text-slate-500 uppercase text-xs tracking-widest">Universal Manuals Database</p>
-          </div>
-          <Link href="/" className="text-xs font-bold uppercase underline hover:text-blue-600">
-            ← Zpět k generátoru
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <Header />
+      <main className="max-w-4xl mx-auto px-4 py-8">
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-2xl font-bold tracking-tight">Archiv</h1>
+          <Link href="/" className="text-sm font-medium text-[var(--accent-tech)] hover:underline">
+            ← Zpět
           </Link>
-        </header>
+        </div>
 
-        <div className="flex flex-col md:flex-row gap-4 mb-8">
+        <div className="flex flex-col md:flex-row gap-3 mb-6">
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Hledej v archivu..."
-            className="flex-1 p-4 bg-white border-2 border-slate-300 outline-none shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
+            placeholder="Hledat v archivu…"
+            className="input flex-1"
           />
-          <select 
-            value={selectedTag} 
+          <select
+            value={selectedTag}
             onChange={(e) => setSelectedTag(e.target.value)}
-            className="p-4 bg-white border-2 border-slate-300 outline-none shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
+            className="input md:w-48"
           >
             <option value="">Všechny tagy</option>
-            {allTags.map(tag => (
+            {allTags.map((tag) => (
               <option key={tag} value={tag}>{tag}</option>
             ))}
           </select>
         </div>
 
         {loading ? (
-          <p className="text-center py-12 uppercase font-bold animate-pulse">Načítám moudrosti...</p>
+          <p className="text-center text-[var(--text-muted)] py-12">Načítám…</p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {filtered.map(m => (
-              <Link key={m.id} href={`/n/${m.id}`} className="group">
-                <div className="p-6 bg-white border-2 border-slate-900 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] group-hover:translate-x-1 group-hover:translate-y-1 group-hover:shadow-none transition-all">
-                  <div className="flex flex-wrap gap-1 mb-3">
-                    {m.tags.map((t: string) => (
-                      <span key={t} className="px-1 py-0 text-[8px] font-bold uppercase bg-slate-200 rounded">{t}</span>
-                    ))}
-                  </div>
-                  <h3 className="text-xl font-black uppercase mb-2 group-hover:text-blue-600">{m.title}</h3>
-                  <p className="text-sm text-slate-600 line-clamp-2 mb-4">{m.metadata?.marketing || ''}</p>
-                  <div className="text-[10px] font-bold uppercase text-slate-400">
-                    Sestaveno: {new Date(m.createdAt).toLocaleDateString()}
-                  </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filtered.map((m) => (
+              <Link key={m.id} href={`/n/${m.id}`} className="card card-hover p-5 block">
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  {m.tags.slice(0, 3).map((t) => (
+                    <span key={t} className="tag">#{t}</span>
+                  ))}
+                </div>
+                <h3 className="font-semibold text-[15px] leading-snug mb-2">{m.title}</h3>
+                {m.metadata?.marketing && (
+                  <p className="text-sm text-[var(--text-muted)] line-clamp-2 mb-3">{m.metadata.marketing}</p>
+                )}
+                <div className="text-xs text-[var(--text-muted)]">
+                  {new Date(m.createdAt).toLocaleDateString('cs-CZ')}
                 </div>
               </Link>
             ))}
           </div>
         )}
+
         {!loading && filtered.length === 0 && (
-          <p className="text-center py-12 text-slate-400 uppercase">Žádné návody nenalezeny.</p>
+          <p className="text-center text-[var(--text-muted)] py-12">Žádné návody nenalezeny.</p>
         )}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

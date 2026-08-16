@@ -1,5 +1,6 @@
 "use client";
 import { useState } from 'react';
+import Link from 'next/link';
 
 interface UserMenuProps {
   user: { id: number; username: string; email: string; plan: string } | null;
@@ -12,10 +13,7 @@ export default function UserMenu({ user, onLoginClick, onLogout }: UserMenuProps
 
   if (!user) {
     return (
-      <button
-        onClick={onLoginClick}
-        className="px-4 py-2 bg-slate-900 text-white text-xs font-bold uppercase tracking-widest hover:bg-slate-700 transition-all"
-      >
+      <button onClick={onLoginClick} className="btn btn-primary text-sm px-4 py-2">
         Přihlásit se
       </button>
     );
@@ -25,23 +23,28 @@ export default function UserMenu({ user, onLoginClick, onLogout }: UserMenuProps
     <div className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 px-4 py-2 bg-blue-100 border-2 border-slate-900 text-xs font-bold uppercase"
+        className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] transition-colors"
       >
-        👤 {user.username}
-        {user.plan === 'premium' && <span className="text-yellow-600">★</span>}
+        <span className="w-6 h-6 rounded-full bg-[var(--accent-tech)] text-white flex items-center justify-center text-xs font-bold">
+          {user.username[0].toUpperCase()}
+        </span>
+        {user.username}
+        {user.plan === 'premium' && <span className="text-[var(--accent-warm)]">★</span>}
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-48 bg-white border-2 border-slate-900 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] z-50">
-          <div className="p-3 border-b border-slate-200">
-            <p className="font-bold text-sm">{user.username}</p>
-            <p className="text-xs text-slate-500">{user.email}</p>
-            <p className="text-[10px] uppercase mt-1 text-blue-600 font-bold">{user.plan} plan</p>
+        <div className="absolute right-0 mt-2 w-56 card shadow-[var(--shadow-lg)] z-50 overflow-hidden">
+          <div className="p-3 border-b border-[var(--border)]">
+            <p className="font-semibold text-sm">{user.username}</p>
+            <p className="text-xs text-[var(--text-muted)]">{user.email}</p>
+            <p className="text-[10px] uppercase mt-1 text-[var(--accent-tech)] font-semibold">{user.plan} plan</p>
           </div>
-          <a href="/feed" className="block p-3 text-sm hover:bg-slate-100">Procházet feed</a>
+          <Link href="/feed" className="block p-3 text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]">
+            Prozkoumat
+          </Link>
           <button
             onClick={() => { onLogout(); setOpen(false); }}
-            className="w-full text-left p-3 text-sm text-red-600 hover:bg-red-50"
+            className="w-full text-left p-3 text-sm text-[var(--danger)] hover:bg-[var(--danger-soft)]"
           >
             Odhlásit se
           </button>
