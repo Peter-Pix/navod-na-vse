@@ -1,84 +1,76 @@
-# Návod na Vše - Projektová Dokumentace
+# Návod na Vše — Projektový přehled
 
-## 📋 Přehled
+## Účel
 
-**Návod na Vše (The Universal Manual)** je AI-poháněná aplikace, která generuje strukturované uživatelské manuály pro jakýkoliv vstup – od přesného modelu routeru po abstraktní koncept jako "život" nebo "pondělí".
+Návod na Vše je AI-poháněný znalostní systém. Generuje strukturované manuály pro konkrétní problémy i abstraktní koncepty a propojuje je do navazujících cest (graph).
 
-Založeno na principech:
-- **Next.js** (App Router) pro moderní web.
-- **Memotron 3 Super** (v Ollama) jako kreativní a analytický mozek.
-- **Neo-brutalistický design** pro industriální, technický vzhled.
+## Filozofie
 
-## 🏗️ Architektura
+- **Path over feed.** Lidé nepřicházejí pro „co je novýho“, ale pro „jak vyřešit svůj problém“.
+- **Dual-tone.** Technická témata dostanou přesný manuál. Abstraktní témata dostanou sarkastický, filozofický nebo vtipný manuál.
+- **AI jako spolupracovník, ne kouzelník.** Osnovu navrhuje AI, ale uživatel ji může upravit před finální generací.
+
+## Architektura
 
 ```
-src/
-├── app/
-│   ├── api/generate/route.ts   # Backend endpoint pro AI
-│   ├── page.tsx                # Hlavní UI
-│   └── layout.tsx              # Kořenová layout
-└── docs/                       # Tato dokumentace
+app/
+├── api/
+│   ├── auth/           # register, login, logout, Google OAuth
+│   ├── comments/       # komentáře k uzlům
+│   ├── feed/           # výpis uzlů (sekundární)
+│   ├── generate/         # generování manuálu z dotazu
+│   ├── generate-outline/ # generování osnovy
+│   ├── manuals/          # legacy API — bude nahrazeno nodes API
+│   ├── me/             # aktuální uživatel
+│   ├── nodes/          # CRUD uzlů
+│   └── vote/           # hlasy na uzly
+├── manual/[id]/        # zobrazení starého manuálu (legacy route)
+├── n/[id]/             # zobrazení uzlu
+├── feed/               # sekundární výpis
+├── archive/            # archiv
+├── page.tsx            # hlavní vyhledávání / generování
+└── layout.tsx          # kořenová layout
+
+db/
+├── schema.ts           # Drizzle schéma
+└── index.ts            # připojení k SQLite
+
+components/             # React komponenty
+lib/                    # auth, kredity, utility
+scripts/                # jednorázové skripty (např. migrace)
 ```
 
-### API Endpoint: `/api/generate`
-- **Metoda:** `POST`
-- **Tělo požadavku:** `{ "query": "uzivateluv vstup" }`
-- **Vrací:** Strukturovaný JSON objekt s manuálem, tagy, marketingem a statistikami.
+## Databázové schéma (klíčové tabulky)
 
-### AI Prompt Engineering
-Systémový prompt rozděluje vstup na dvě kategorie:
-1. **Precise (Konkrétní):** Zařízení, software, produkty. Výstup je technický, přesný, užitečný.
-2. **Abstract (Abstraktní):** Konzepy, emoce, situace. Výstup je vtipný, filozofický, sarkastický, ale stále ve formátu manuálu.
+- `users` — účty, plán, role.
+- `user_credits` — denní limity pro freemium (free = 3, premium = neomezeno).
+- `nodes` — uzly grafu: MANUAL, CONCEPT, TOOL, CATEGORY, PERSON.
+- `edges` — vztahy mezi uzly.
+- `taxonomy` — hierarchická struktura.
+- `node_votes`, `comments` — komunitní validace.
+- `node_versions` — budoucí kolaborativní editace.
 
-## 🛠️ Instalace & Spuštění
+## Vývoj
 
-### Předpoklady
-- Node.js >= 20
-- [Ollama](https://ollama.com) spuštěný s modelem `nemotron-3-super` (nebo ekvivalent)
+```bash
+npm run dev     # port 3109
+npm run lint    # ESLint
+```
 
-### Kroky
-1. **Nainstaluj závislosti:**
-   ```bash
-   npm install
-   ```
+## Plán
 
-2. **Spusť Ollama a stáhni model:**
-   ```bash
-   ollama pull nemotron-3-super
-   ollama run nemotron-3-super
-   ```
-   *(Ujisti se, že běží na `http://localhost:11434`)*
+1. Dokončit konsolidaci dat do grafu.
+2. Přidat cache a ochranu AI endpointu.
+3. Předělat homepage na vyhledávání + doporučené cesty.
+4. Naplnit seed 10 „zlatými manuály“.
+5. Využít graph pro navigaci „další krok“.
+6. Připravit SEO a deploy.
 
-3. **Spusť vývojový server:**
-   ```bash
-   npm run dev
-   ```
+## Vlastník
 
-4. **Otevři prohlížeč na:** `http://localhost:3000`
+- **Produkt & architektura:** Peter (Willy Tea)
+- **Implementace:** Doofy (AI assistant)
 
-## 🚀 Plánované Fáze
+## Licence
 
-| Fáze | Název | Status | Popis |
-| :--- | :--- | :--- | :--- |
-| **Phase 1** | Foundation | ✅ DONE | Setup Next.js, Tailwind, základní struktura. |
-| **Phase 2** | The Brain | ✅ DONE | Integrace Ollama API, prompt engineering pro generování manuálů. |
-| **Phase 3** | UI/UX | ✅ DONE | Neo-brutalistický design, interaktivní formulář, zobrazování výsledků. |
-| **Phase 4** | The Archive | ⏳ PENDING | Ukládání generovaných návodů do DB, fulltextové vyhledávání, filtrování podle tagů. |
-| **Phase 5** | Share & Export | ⏳ PENDING | Možnost sdílet manuál jako PDF, obrázek nebo přímý odkaz. |
-
-## 🎯 Použití
-
-Aplikace je určena pro:
-- Rychlou pomoc při konfiguraci/obtížích s technikou.
-- Zábavný pohled na každodenní situace a abstraktní koncepty.
-- Vytváření vlastního "archivu moudrosti" pro tým nebo jednotlivce.
-
-## 👥 Tým & Vlastník
-
-- **Architekt & Vyvíječ:** Doofy (AI Assistant)
-- **Inspirace & Produktový Vlastník:** Peter (Willy Tea)
-
-## 📜 Licence
-
-MIT – Feel free to fork, improve, and spread the wisdom.
-
+MIT

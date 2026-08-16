@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Návod na Vše
 
-## Getting Started
+> **Strukturovaná cesta od „jak na to?“ k výsledku.**
+>
+> AI-poháněný systém, který generuje návody pro konkrétní problémy i abstraktní situace — a propojuje je do navazujících cest.
 
-First, run the development server:
+## Co to je
+
+Návod na Vše není další fórum ani sociální síť. Je to **znalostní navigátor**:
+
+1. Uživatel zadá, co potřebuje udělat („nastavit OpenClaw“, „přežít pondělí“, „git rebase“).
+2. AI vygeneruje strukturovaný manuál s osnovou a kroky.
+3. Systém manuál uloží jako uzel v grafu a nabídne související cesty.
+
+Každý manuál má dvě možné tváře:
+- **Technický / přesný** — pro zařízení, software, nástroje.
+- **Abstraktní / sarkastický** — pro koncepty, emoce, každodenní situace.
+
+## Stack
+
+- **Next.js 16** App Router
+- **React 19**
+- **Tailwind CSS 4**
+- **Drizzle ORM** + **better-sqlite3**
+- **Cloud LLM** přes OpenRouter / Ollama Cloud API
+- **Auth:** email/heslo (bcrypt) + Google OAuth, session přes `jose`
+
+## Vývoj
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # běží na http://localhost:3109
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Vyžaduje `.env.local` s klíči pro LLM provider a Google OAuth.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Data
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Hlavní entita: `nodes` (znalostní graf).
+- Vztahy: `edges` (PART_OF, NEXT_STEP, RELATED).
+- Taxonomie: `taxonomy`.
+- Uživatelé, kredity, hlasy, komentáře, verzování.
+- Legacy tabulky `manuals`, `manual_tags`, `likes` byly migrovány do grafu a odstraněny.
 
-## Learn More
+## Licencování
 
-To learn more about Next.js, take a look at the following resources:
+MIT — forkuj, zlepšuj, šiř moudrost.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+*Postaveno s cílem být nejrychlejší cestou od otázky k odpovědi, ne dalším klonem Redditu.*
