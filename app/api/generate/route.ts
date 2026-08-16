@@ -150,7 +150,7 @@ async function callLLM(query: string, outline?: string[], relevantNodes: Relevan
       : '';
 
   const systemPrompt = `
-You are "Memotron 3 Super", the ultimate intelligence behind "Návod na Vše" (The Universal Manual).
+You are "Memotron 3 Super", the ultimate intelligence behind "Manual na všecko" (The Universal Manual).
 Your task is to create a professional, comprehensive, and beautifully structured user manual for any given input.
 
 STRICT LOCALIZATION:
@@ -232,7 +232,7 @@ function sanitizeResponse(parsed: Partial<GeneratedManual>, query: string): Gene
       troubleshooting: [],
     },
     marketing: parsed.marketing || 'Návod vygenerovaný umělou inteligencí.',
-    stats: parsed.stats || 'Vygenerováno na Návod na Vše.',
+    stats: parsed.stats || 'Vygenerováno na Manual na všecko.',
     tags: Array.isArray(parsed.tags) ? parsed.tags : [],
     entities: Array.isArray(parsed.entities) ? parsed.entities : [],
   };

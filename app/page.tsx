@@ -105,7 +105,7 @@ export default function Home() {
         <section className="max-w-3xl mx-auto px-4 pt-16 md:pt-24 pb-12 text-center">
           <p className="eyebrow mb-4">Univerzální systém manuálů</p>
           <h1 className="headline-xl mb-4">
-            Návod na <span className="text-[var(--accent-tech)]">cokoliv</span>.
+            Manual na <span className="text-[var(--accent-tech)]">všecko</span>.
             <br />
             <span className="text-[var(--text-muted)]">I na pondělí.</span>
           </h1>

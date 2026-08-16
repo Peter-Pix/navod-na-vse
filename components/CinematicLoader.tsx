@@ -242,7 +242,7 @@ export default function CinematicLoader({ query = '', steps = [] }: CinematicLoa
                 {stages[currentStage].label}
               </h2>
               <p className="text-xs text-blue-300 uppercase tracking-widest mb-6">
-                Návod na Vše — vytvářím to pro tebe
+                Manual na všecko — vytvářím to pro tebe
               </p>
 
               {/* Terminal readout */}

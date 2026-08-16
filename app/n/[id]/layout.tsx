@@ -13,10 +13,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     const metadata = node.metadata ? JSON.parse(node.metadata) : {};
     return {
       title: node.name,
-      description: metadata.marketing || "Strukturovaný manuál na Návod na Vše.",
+      description: metadata.marketing || "Strukturovaný manuál na Manual na všecko.",
       openGraph: {
         title: node.name,
-        description: metadata.marketing || "Strukturovaný manuál na Návod na Vše.",
+        description: metadata.marketing || "Strukturovaný manuál na Manual na všecko.",
         type: "article",
       },
     };

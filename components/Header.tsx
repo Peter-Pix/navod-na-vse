@@ -55,7 +55,7 @@ export default function Header() {
               N
             </span>
             <span className="text-lg font-bold tracking-tight">
-              Návod na <span className="text-[var(--accent-tech)]">Vše</span>
+              Manual na <span className="text-[var(--accent-tech)]">všecko</span>
             </span>
           </Link>
 
