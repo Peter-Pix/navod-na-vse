@@ -38,7 +38,7 @@ export async function POST(req: Request) {
       userId: newUser.id,
       date: today,
       usedCount: 0,
-      maxCount: 3,
+      maxCount: 5,
     });
 
     // Create session

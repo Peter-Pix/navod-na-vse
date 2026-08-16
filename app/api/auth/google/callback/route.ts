@@ -72,7 +72,7 @@ export async function GET(request: Request) {
         userId: user.id,
         date: today,
         usedCount: 0,
-        maxCount: 3,
+        maxCount: 5,
       });
     } else if (!user.googleId) {
       await db.update(users)

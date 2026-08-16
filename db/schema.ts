@@ -22,7 +22,7 @@ export const userCredits = sqliteTable('user_credits', {
   userId: integer('user_id').notNull().references(() => users.id),
   date: text('date').notNull(), // YYYY-MM-DD
   usedCount: integer('used_count').notNull().default(0),
-  maxCount: integer('max_count').notNull().default(3), // free = 3, premium = 999999
+  maxCount: integer('max_count').notNull().default(5), // free = 5, premium = 999999
 }, (table) => ({
   userDateIdx: index('user_date_idx').on(table.userId, table.date),
 }));

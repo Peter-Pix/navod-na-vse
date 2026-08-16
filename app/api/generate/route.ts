@@ -32,6 +32,33 @@ async function checkRateLimit(identifier: string): Promise<boolean> {
   }
 }
 
+// Guest daily limit — 2 generování denně na IP (bez registrace)
+const GUEST_DAILY_LIMIT = 2;
+
+async function checkGuestLimit(identifier: string): Promise<boolean> {
+  const today = new Date().toISOString().split('T')[0];
+  const key = `guest:${identifier}:${today}`;
+  try {
+    sqlite.exec(`CREATE TABLE IF NOT EXISTS _guest_credits (key TEXT PRIMARY KEY, used INTEGER NOT NULL)`);
+    const row = sqlite.prepare(`SELECT used FROM _guest_credits WHERE key = ?`).get(key) as { used: number } | undefined;
+    return (row?.used ?? 0) < GUEST_DAILY_LIMIT;
+  } catch (e) {
+    console.error('Guest limit check failed:', e);
+    return true; // fail-open
+  }
+}
+
+async function consumeGuestCredit(identifier: string): Promise<void> {
+  const today = new Date().toISOString().split('T')[0];
+  const key = `guest:${identifier}:${today}`;
+  try {
+    sqlite.exec(`CREATE TABLE IF NOT EXISTS _guest_credits (key TEXT PRIMARY KEY, used INTEGER NOT NULL)`);
+    sqlite.prepare(`INSERT INTO _guest_credits (key, used) VALUES (?, 1) ON CONFLICT(key) DO UPDATE SET used = used + 1`).run(key);
+  } catch (e) {
+    console.error('Guest credit consume failed:', e);
+  }
+}
+
 function getRequestIdentifier(req: Request, session: any): string {
   const forwarded = req.headers.get('x-forwarded-for');
   const ip = forwarded?.split(',')[0]?.trim() || 'unknown';
@@ -201,9 +228,6 @@ export async function POST(req: Request) {
     }
 
     const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Pro generování se musíte přihlásit' }, { status: 401 });
-    }
 
     // Rate limit
     const identifier = getRequestIdentifier(req, session);
@@ -212,20 +236,39 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Příliš mnoho požadavků. Zkuste to za chvíli.' }, { status: 429 });
     }
 
-    // Credits
-    const isAdmin = !!session.isAdmin;
-    const premium = isAdmin || (await isPremium(session.id));
+    // Credits / guest limit
+    // - Guest (bez přihlášení): 2 generování denně na IP
+    // - Free user: 5 generování denně
+    // - Premium/admin: neomezeno
+    const isAdmin = !!session?.isAdmin;
+    const premium = isAdmin || (session ? await isPremium(session.id) : false);
+
     if (!premium) {
-      const credits = await getCreditStatus(session.id);
-      if (!credits.hasCredits) {
-        return NextResponse.json(
-          {
-            error: 'Denní limit vyčerpán',
-            upgrade: true,
-            message: 'Máte vyčerpaný denní limit 3 generování. Upgradujte na Premium pro neomezené generování.',
-          },
-          { status: 403 }
-        );
+      if (session) {
+        const credits = await getCreditStatus(session.id);
+        if (!credits.hasCredits) {
+          return NextResponse.json(
+            {
+              error: 'Denní limit vyčerpán',
+              upgrade: true,
+              message: 'Máte vyčerpaný denní limit 5 generování. Upgradujte na Premium pro neomezené generování.',
+            },
+            { status: 403 }
+          );
+        }
+      } else {
+        // Guest limit — 2 generování denně na IP
+        const guestAllowed = await checkGuestLimit(identifier);
+        if (!guestAllowed) {
+          return NextResponse.json(
+            {
+              error: 'Denní limit vyčerpán',
+              upgrade: true,
+              message: 'Vyčerpali jste denní limit 2 generování zdarma. Přihlaste se pro 5 generování denně, nebo upgradujte na Premium.',
+            },
+            { status: 403 }
+          );
+        }
       }
     }
 
@@ -255,7 +298,11 @@ export async function POST(req: Request) {
     }
 
     if (!premium) {
-      await consumeCredit(session.id);
+      if (session) {
+        await consumeCredit(session.id);
+      } else {
+        await consumeGuestCredit(identifier);
+      }
     }
 
     // Save to graph
@@ -263,9 +310,9 @@ export async function POST(req: Request) {
     const metadata = JSON.stringify({
       marketing: parsed.marketing,
       stats: parsed.stats,
-      userId: session.id,
+      userId: session?.id ?? null,
       createdAt: new Date().toISOString(),
-      author: session.username,
+      author: session?.username ?? 'anonym',
     });
 
     await db.insert(nodes).values({
@@ -326,7 +373,7 @@ export async function POST(req: Request) {
       }
     }
 
-    const creditsAfter = !premium ? await getCreditStatus(session.id) : null;
+    const creditsAfter = !premium && session ? await getCreditStatus(session.id) : null;
 
     return NextResponse.json({
       ...parsed,

@@ -55,11 +55,9 @@ export async function POST(req: Request) {
     }
 
     const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Pro generování se musíte přihlásit' }, { status: 401 });
-    }
-
-    const identifier = `user:${session.id}`;
+    const forwarded = req.headers.get('x-forwarded-for');
+    const ip = forwarded?.split(',')[0]?.trim() || 'unknown';
+    const identifier = session ? `user:${session.id}` : `ip:${ip}`;
     if (!checkRateLimit(identifier)) {
       return NextResponse.json({ error: 'Příliš mnoho požadavků. Zkuste to za chvíli.' }, { status: 429 });
     }

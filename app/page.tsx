@@ -1,8 +1,9 @@
 "use client";
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
 import CinematicLoader from '@/components/CinematicLoader';
 import ManualView, { type ManualContent } from '@/components/ManualView';
+import Link from 'next/link';
 
 interface GeneratedManual {
   title: string;
@@ -17,6 +18,13 @@ interface CreditStatus {
   max: number;
 }
 
+interface FeaturedItem {
+  id: string;
+  title: string;
+  votes: number;
+  tags: string[];
+}
+
 export default function Home() {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -24,6 +32,23 @@ export default function Home() {
   const [error, setError] = useState('');
   const [credits, setCredits] = useState<CreditStatus | null>(null);
   const [outlineSteps, setOutlineSteps] = useState<string[]>([]);
+  const [featured, setFeatured] = useState<FeaturedItem[]>([]);
+
+  useEffect(() => {
+    fetchFeatured();
+  }, []);
+
+  const fetchFeatured = async () => {
+    try {
+      const res = await fetch('/api/feed?sort=best&limit=6');
+      if (res.ok) {
+        const data = await res.json();
+        setFeatured(data.feed || []);
+      }
+    } catch {
+      // featured je volitelné, ignorujeme chybu
+    }
+  };
 
   const generateManual = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,22 +101,21 @@ export default function Home() {
 
       <main className="p-4 md:p-8">
         <div className="max-w-4xl mx-auto">
+          {/* Hero — vyhledávání jako primární akce */}
           <div className="mb-12 text-center">
             <h1 className="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-2">
               Návod na <span className="text-blue-600">Vše</span>
             </h1>
-            <p className="text-slate-500 uppercase text-xs tracking-widest">
-              Komunitní platforma manuálů // Memotron 3 Super
+            <p className="text-slate-500 uppercase text-xs tracking-widest mb-8">
+              Zeptej se → dostaneš cestu → projdi ji
             </p>
-          </div>
 
-          <div className="mb-12">
-            <form onSubmit={generateManual} className="flex gap-2">
+            <form onSubmit={generateManual} className="flex gap-2 max-w-2xl mx-auto">
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Zadej věc, člověka, den nebo zařízení..."
+                placeholder="Co potřebuješ udělat? (router, pondělí, git rebase...)"
                 className="flex-1 p-4 bg-white border-2 border-slate-300 focus:border-blue-500 outline-none transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
               />
               <button
@@ -112,7 +136,7 @@ export default function Home() {
             )}
 
             {error && (
-              <div className="mt-4 p-4 bg-red-50 border-l-4 border-red-600">
+              <div className="mt-4 p-4 bg-red-50 border-l-4 border-red-600 text-left">
                 <p className="text-red-700 font-bold">⚠️ {error}</p>
                 {error.includes('limit') && (
                   <a href="/pricing" className="text-sm text-blue-600 underline mt-1 inline-block">
@@ -123,8 +147,43 @@ export default function Home() {
             )}
           </div>
 
+          {/* Featured paths — kurátorované cesty */}
+          {!loading && !manual && featured.length > 0 && (
+            <div className="mb-12">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-black uppercase tracking-tighter">Prozkoumat</h2>
+                <Link href="/feed" className="text-xs font-bold uppercase text-blue-600 hover:underline">
+                  Vše →
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {featured.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/n/${item.id}`}
+                    className="group bg-white border-2 border-slate-900 p-5 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all"
+                  >
+                    <h3 className="text-lg font-black uppercase group-hover:text-blue-600 transition-colors">
+                      {item.title}
+                    </h3>
+                    <div className="flex items-center gap-3 mt-2">
+                      <span className="text-xs font-bold text-slate-500">▲ {item.votes}</span>
+                      {item.tags?.slice(0, 3).map((tag) => (
+                        <span key={tag} className="px-1.5 py-0.5 bg-slate-100 text-[9px] font-bold uppercase rounded text-slate-500">
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Cinematická načítací animace */}
           {loading && <CinematicLoader query={query} steps={outlineSteps} />}
 
+          {/* Zobrazení manuálu */}
           {manual && !loading && (
             <div className="space-y-8">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

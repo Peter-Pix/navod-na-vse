@@ -28,19 +28,21 @@ describe('Credits', async () => {
     plan: 'free',
   }).returning();
 
-  it('starts with 3 credits', async () => {
+  it('starts with 5 credits', async () => {
     const status = await getCreditStatus(user.id);
-    assert.equal(status.max, 3);
-    assert.equal(status.remaining, 3);
+    assert.equal(status.max, 5);
+    assert.equal(status.remaining, 5);
     assert.equal(status.hasCredits, true);
   });
 
   it('consumes one credit', async () => {
     const after = await consumeCredit(user.id);
-    assert.equal(after.remaining, 2);
+    assert.equal(after.remaining, 4);
   });
 
-  it('limits free user to 3 per day', async () => {
+  it('limits free user to 5 per day', async () => {
+    await consumeCredit(user.id);
+    await consumeCredit(user.id);
     await consumeCredit(user.id);
     await consumeCredit(user.id);
     const last = await consumeCredit(user.id);

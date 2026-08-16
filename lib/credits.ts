@@ -23,7 +23,7 @@ export async function getCreditStatus(userId: number): Promise<CreditStatus> {
       userId,
       date: today,
       usedCount: 0,
-      maxCount: 3,
+      maxCount: 5,
     }).returning();
     record = newRecord;
   }

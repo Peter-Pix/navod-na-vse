@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import AuthModal from './auth/AuthModal';
 import UserMenu from './auth/UserMenu';
 
@@ -46,13 +47,16 @@ export default function Header() {
   return (
     <>
       <header className="flex items-center justify-between py-4 px-4 md:px-8 border-b-2 border-slate-900 bg-white">
-        <a href="/" className="text-xl md:text-2xl font-black uppercase tracking-tighter">
+        <Link href="/" className="text-xl md:text-2xl font-black uppercase tracking-tighter">
           Návod na <span className="text-blue-600">Vše</span>
-        </a>
+        </Link>
         <nav className="flex items-center gap-4">
-          <a href="/feed" className="hidden md:block text-xs font-bold uppercase tracking-widest hover:text-blue-600">
-            Feed
-          </a>
+          <Link href="/feed" className="hidden md:block text-xs font-bold uppercase tracking-widest hover:text-blue-600">
+            Prozkoumat
+          </Link>
+          <Link href="/archive" className="hidden md:block text-xs font-bold uppercase tracking-widest hover:text-blue-600">
+            Archiv
+          </Link>
           <UserMenu
             user={user}
             onLoginClick={() => setAuthOpen(true)}
