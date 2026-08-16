@@ -4,3 +4,14 @@ node_modules
 sqlite.db
 .DS_Store
 drizzle/
+# Citlivé soubory — NIKDY necommitovat
+.env.local
+.env.*.local
+navod-na-vse-g-auth.json
+*credentials*.json
+# DB zálohy
+sqlite.db.backup-*
+*.db.backup-*
+# Build artifacts
+tsconfig.tsbuildinfo
+*.tsbuildinfo

@@ -1,0 +1,68 @@
+import { NextResponse } from 'next/server';
+import { db } from '@/db';
+import { nodes, users, nodeVotes } from '@/db/schema';
+import { eq, desc, asc, sql, inArray, and } from 'drizzle-orm';
+import { getSession } from '@/lib/auth/session';
+
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const sort = searchParams.get('sort') || 'newest';
+    const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100);
+    const offset = parseInt(searchParams.get('offset') || '0');
+
+    let orderByClause;
+    if (sort === 'newest') {
+      orderByClause = desc(nodes.createdAt);
+    } else if (sort === 'oldest') {
+      orderByClause = asc(nodes.createdAt);
+    } else if (sort === 'best') {
+      orderByClause = desc(sql`COALESCE((SELECT SUM(value) FROM node_votes WHERE node_id = ${nodes.id}), 0)`);
+    } else {
+      orderByClause = desc(nodes.score);
+    }
+
+    const result = await db
+      .select({
+        node: nodes,
+        author: users,
+        votes: sql`COALESCE((SELECT SUM(value) FROM node_votes WHERE node_id = ${nodes.id}), 0)`.as('votes'),
+      })
+      .from(nodes)
+      .leftJoin(users, sql`json_extract(${nodes.metadata}, '$.userId') = ${users.id}`)
+      .where(sql`${nodes.type} = 'MANUAL' AND ${nodes.isPublic} = 1`)
+      .orderBy(orderByClause)
+      .limit(limit)
+      .offset(offset);
+
+    const session = await getSession();
+    const userVotes = new Map();
+    
+    if (session) {
+      const nodeIds = result.map((r) => r.node.id);
+      if (nodeIds.length > 0) {
+        const votes = await db
+          .select()
+          .from(nodeVotes)
+          .where(and(eq(nodeVotes.userId, session.id), inArray(nodeVotes.nodeId, nodeIds)));
+        votes.forEach((v) => userVotes.set(v.nodeId, v.value));
+      }
+    }
+
+    const feed = result.map((r) => ({
+      id: r.node.id,
+      title: r.node.name,
+      metadata: r.node.metadata ? JSON.parse(r.node.metadata) : null,
+      createdAt: r.node.createdAt,
+      score: r.node.score,
+      votes: Number(r.votes),
+      userVote: userVotes.get(r.node.id) || null,
+      author: r.author ? { id: r.author.id, username: r.author.username } : null,
+    }));
+
+    return NextResponse.json({ feed, sort, limit, offset });
+  } catch (error: any) {
+    console.error('Feed Error:', error);
+    return NextResponse.json({ error: 'Chyba feedu', details: error.message }, { status: 500 });
+  }
+}

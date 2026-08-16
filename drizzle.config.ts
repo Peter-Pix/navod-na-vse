@@ -4,5 +4,7 @@ export default defineConfig({
   dialect: 'sqlite',
   schema: './db/schema.ts',
   out: './drizzle',
-  url: 'sqlite.db',
+  dbCredentials: {
+    url: 'sqlite.db',
+  },
 });

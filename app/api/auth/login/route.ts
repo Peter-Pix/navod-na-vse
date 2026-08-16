@@ -2,21 +2,44 @@ import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
+import { verifyPassword } from '@/lib/auth/password';
+import { createSession } from '@/lib/auth/session';
 
 export async function POST(req: Request) {
   try {
     const { email, password } = await req.json();
-    const user = await db.select().from(users).where(eq(users.email, email)).get();
 
-    if (!user || user.password !== password) {
-      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    if (!email || !password) {
+      return NextResponse.json({ error: 'Vyplňte email a heslo' }, { status: 400 });
     }
 
-    const response = NextResponse.json({ message: 'Logged in successfully', user: { id: user.id, username: user.username } });
-    // Set a simple cookie for session
-    response.cookies.set('userId', user.id.toString(), { httpOnly: true });
-    return response;
-  } catch (error) {
-    return NextResponse.json({ error: 'Login failed' }, { status: 500 });
+    const user = await db.select().from(users).where(eq(users.email, email)).get();
+    if (!user || !user.password) {
+      // Uživatel neexistuje, nebo je registrovaný přes Google (nemá heslo)
+      return NextResponse.json({ error: 'Špatný email nebo heslo' }, { status: 401 });
+    }
+
+    const valid = await verifyPassword(password, user.password);
+    if (!valid) {
+      return NextResponse.json({ error: 'Špatný email nebo heslo' }, { status: 401 });
+    }
+
+    await createSession({
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      plan: user.plan as 'free' | 'premium',
+      isAdmin: !!user.isAdmin,
+    });
+
+    return NextResponse.json({
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      plan: user.plan,
+    });
+  } catch (error: any) {
+    console.error('Login Error:', error);
+    return NextResponse.json({ error: 'Přihlášení selhalo', details: error.message }, { status: 500 });
   }
 }
