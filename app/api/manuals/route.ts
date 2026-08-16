@@ -1,30 +1,50 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/db';
-import { manuals, manualTags, tags } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { nodes, nodeTags, tags } from '@/db/schema';
+import { eq, like, or } from 'drizzle-orm';
 
 export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const q = searchParams.get('q');
-  const tag = searchParams.get('tag');
+  try {
+    const { searchParams } = new URL(req.url);
+    const q = searchParams.get('q')?.toLowerCase() || '';
+    const tag = searchParams.get('tag')?.toLowerCase() || '';
 
-  let allManuals = await db.select().from(manuals);
+    let allNodes = await db.select().from(nodes).where(eq(nodes.type, 'MANUAL'));
 
-  if (q) {
-    allManuals = allManuals.filter(m => m.title.toLowerCase().includes(q?.toLowerCase() || ''));
+    if (q) {
+      allNodes = allNodes.filter((n) =>
+        n.name.toLowerCase().includes(q) ||
+        (n.content && n.content.toLowerCase().includes(q))
+      );
+    }
+
+    let result = await Promise.all(
+      allNodes.map(async (n) => {
+        const t = await db
+          .select({ name: tags.name })
+          .from(nodeTags)
+          .innerJoin(tags, eq(nodeTags.tagId, tags.id))
+          .where(eq(nodeTags.nodeId, n.id));
+        return {
+          id: n.id,
+          nodeId: n.id,
+          title: n.name,
+          content: n.content,
+          metadata: n.metadata,
+          tags: t.map((x) => x.name),
+          createdAt: n.createdAt,
+          score: n.score,
+        };
+      })
+    );
+
+    if (tag) {
+      result = result.filter((m) => m.tags.some((t) => t.toLowerCase().includes(tag)));
+    }
+
+    return NextResponse.json(result);
+  } catch (error: any) {
+    console.error('Manuals API Error:', error);
+    return NextResponse.json({ error: 'Chyba při načítání manuálů', details: error.message }, { status: 500 });
   }
-
-  const result = await Promise.all(allManuals.map(async (m) => {
-    const mTags = await db.select({ name: tags.name })
-      .from(manualTags)
-      .innerJoin(tags, eq(manualTags.tagId, tags.id))
-      .where(eq(manualTags.manualId, m.id));
-    return { ...m, tags: mTags.map(t => t.name) };
-  }));
-
-  if (tag) {
-    result = result.filter(m => m.tags.includes(tag));
-  }
-
-  return NextResponse.json(result);
 }

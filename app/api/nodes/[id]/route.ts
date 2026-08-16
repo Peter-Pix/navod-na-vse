@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/db';
-import { nodes, users, nodeVotes, comments, edges, nodeTags, nodeVersions, manuals } from '@/db/schema';
-import { eq, or, sql } from 'drizzle-orm';
+import { nodes, users, nodeVotes, comments, edges, nodeTags, nodeVersions, tags } from '@/db/schema';
+import { eq, or, sql, inArray } from 'drizzle-orm';
 import { getSession } from '@/lib/auth/session';
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -59,6 +59,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       .orderBy(sql`${comments.createdAt} DESC`)
       .all();
 
+    const nodeTagRows = await db
+      .select({ name: tags.name })
+      .from(nodeTags)
+      .innerJoin(tags, eq(nodeTags.tagId, tags.id))
+      .where(eq(nodeTags.nodeId, id));
+
+    const related = await db
+      .select({
+        id: nodes.id,
+        name: nodes.name,
+        relation: edges.relationType,
+      })
+      .from(edges)
+      .innerJoin(nodes, eq(edges.toNodeId, nodes.id))
+      .where(eq(edges.fromNodeId, id))
+      .limit(10);
+
     return NextResponse.json({
       id: node.id,
       title: node.name,
@@ -75,6 +92,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       updatedAt: node.updatedAt,
       author: author ? { id: author.id, username: author.username } : null,
       comments: nodeComments,
+      tags: nodeTagRows.map((t) => t.name),
+      related,
     });
   } catch (error: any) {
     console.error('Node Detail Error:', error);
@@ -82,13 +101,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   }
 }
 
-
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     const session = await getSession();
 
-    // Ověříme admin roli
     if (!session || !session.isAdmin) {
       return NextResponse.json({ error: 'Nemáte oprávnění mazat návody' }, { status: 403 });
     }
@@ -98,22 +115,11 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
       return NextResponse.json({ error: 'Návod nenalezen' }, { status: 404 });
     }
 
-    const metadata = node.metadata ? JSON.parse(node.metadata) : {};
-    const legacyManualId = metadata.legacyManualId || null;
-
-    // Smažeme související data (edges, votes, comments, tags, versions)
     await db.delete(edges).where(or(eq(edges.fromNodeId, id), eq(edges.toNodeId, id)));
     await db.delete(nodeVotes).where(eq(nodeVotes.nodeId, id));
     await db.delete(comments).where(eq(comments.nodeId, id));
     await db.delete(nodeTags).where(eq(nodeTags.nodeId, id));
     await db.delete(nodeVersions).where(eq(nodeVersions.nodeId, id));
-
-    // Smažeme legacy manual (pokud existuje)
-    if (legacyManualId) {
-      await db.delete(manuals).where(eq(manuals.id, legacyManualId));
-    }
-
-    // Smažeme node
     await db.delete(nodes).where(eq(nodes.id, id));
 
     return NextResponse.json({ ok: true, message: 'Návod smazán' });

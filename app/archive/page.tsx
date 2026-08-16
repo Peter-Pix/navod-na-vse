@@ -2,8 +2,18 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 
+interface FeedItem {
+  id: string;
+  title: string;
+  metadata: { marketing?: string } | null;
+  createdAt: string;
+  score: number;
+  votes: number;
+  tags: string[];
+}
+
 export default function ArchivePage() {
-  const [manuals, setManuals] = useState<any[]>([]);
+  const [manuals, setManuals] = useState<FeedItem[]>([]);
   const [search, setSearch] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
   const [loading, setLoading] = useState(true);
@@ -12,9 +22,9 @@ export default function ArchivePage() {
     async function fetchManuals() {
       setLoading(true);
       try {
-        const res = await fetch(`/api/manuals?q=${search}&tag=${selectedTag}`);
+        const res = await fetch(`/api/feed?sort=newest&limit=100`);
         const data = await res.json();
-        setManuals(data);
+        setManuals(data.feed || []);
       } catch (err) {
         console.error(err);
       } finally {
@@ -23,6 +33,15 @@ export default function ArchivePage() {
     }
     fetchManuals();
   }, [search, selectedTag]);
+
+  const filtered = manuals.filter((m) => {
+    const q = search.toLowerCase();
+    const matchesSearch = !q || m.title.toLowerCase().includes(q);
+    const matchesTag = !selectedTag || m.tags.includes(selectedTag);
+    return matchesSearch && matchesTag;
+  });
+
+  const allTags = Array.from(new Set(manuals.flatMap((m) => m.tags)));
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900 p-4 md:p-8 font-mono">
@@ -53,7 +72,7 @@ export default function ArchivePage() {
             className="p-4 bg-white border-2 border-slate-300 outline-none shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
           >
             <option value="">Všechny tagy</option>
-            {Array.from(new Set(manuals.flatMap(m => m.tags))).map(tag => (
+            {allTags.map(tag => (
               <option key={tag} value={tag}>{tag}</option>
             ))}
           </select>
@@ -63,8 +82,8 @@ export default function ArchivePage() {
           <p className="text-center py-12 uppercase font-bold animate-pulse">Načítám moudrosti...</p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {manuals.map(m => (
-              <Link key={m.id} href={`/manual/${m.id}`} className="group">
+            {filtered.map(m => (
+              <Link key={m.id} href={`/n/${m.id}`} className="group">
                 <div className="p-6 bg-white border-2 border-slate-900 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] group-hover:translate-x-1 group-hover:translate-y-1 group-hover:shadow-none transition-all">
                   <div className="flex flex-wrap gap-1 mb-3">
                     {m.tags.map((t: string) => (
@@ -72,7 +91,7 @@ export default function ArchivePage() {
                     ))}
                   </div>
                   <h3 className="text-xl font-black uppercase mb-2 group-hover:text-blue-600">{m.title}</h3>
-                  <p className="text-sm text-slate-600 line-clamp-2 mb-4">{m.marketing}</p>
+                  <p className="text-sm text-slate-600 line-clamp-2 mb-4">{m.metadata?.marketing || ''}</p>
                   <div className="text-[10px] font-bold uppercase text-slate-400">
                     Sestaveno: {new Date(m.createdAt).toLocaleDateString()}
                   </div>
@@ -81,7 +100,7 @@ export default function ArchivePage() {
             ))}
           </div>
         )}
-        {!loading && manuals.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <p className="text-center py-12 text-slate-400 uppercase">Žádné návody nenalezeny.</p>
         )}
       </div>

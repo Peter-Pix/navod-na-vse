@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/db';
-import { nodes, users, nodeVotes } from '@/db/schema';
+import { nodes, users, nodeVotes, nodeTags, tags } from '@/db/schema';
 import { eq, desc, asc, sql, inArray, and } from 'drizzle-orm';
 import { getSession } from '@/lib/auth/session';
 
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
 
     const session = await getSession();
     const userVotes = new Map();
-    
+
     if (session) {
       const nodeIds = result.map((r) => r.node.id);
       if (nodeIds.length > 0) {
@@ -49,16 +49,26 @@ export async function GET(req: Request) {
       }
     }
 
-    const feed = result.map((r) => ({
-      id: r.node.id,
-      title: r.node.name,
-      metadata: r.node.metadata ? JSON.parse(r.node.metadata) : null,
-      createdAt: r.node.createdAt,
-      score: r.node.score,
-      votes: Number(r.votes),
-      userVote: userVotes.get(r.node.id) || null,
-      author: r.author ? { id: r.author.id, username: r.author.username } : null,
-    }));
+    const feed = await Promise.all(
+      result.map(async (r) => {
+        const tagRows = await db
+          .select({ name: tags.name })
+          .from(nodeTags)
+          .innerJoin(tags, eq(nodeTags.tagId, tags.id))
+          .where(eq(nodeTags.nodeId, r.node.id));
+        return {
+          id: r.node.id,
+          title: r.node.name,
+          metadata: r.node.metadata ? JSON.parse(r.node.metadata) : null,
+          createdAt: r.node.createdAt,
+          score: r.node.score,
+          votes: Number(r.votes),
+          userVote: userVotes.get(r.node.id) || null,
+          author: r.author ? { id: r.author.id, username: r.author.username } : null,
+          tags: tagRows.map((t) => t.name),
+        };
+      })
+    );
 
     return NextResponse.json({ feed, sort, limit, offset });
   } catch (error: any) {

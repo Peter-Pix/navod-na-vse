@@ -1,63 +1,111 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/db';
-import { nodes, edges, tags, nodeTags, manuals, manualTags } from '@/db/schema';
+import { db, sqlite } from '@/db';
+import { nodes, edges, tags, nodeTags } from '@/db/schema';
 import { eq, like, or } from 'drizzle-orm';
 import { cookies } from 'next/headers';
-import { randomUUID } from 'crypto';
+import { randomUUID, createHash } from 'crypto';
 import { getSession } from '@/lib/auth/session';
 import { getCreditStatus, consumeCredit, isPremium } from '@/lib/credits';
 
-export async function POST(req: Request) {
+// ============================================================
+// RATE LIMITING — SQLite-backed per IP / per user
+// ============================================================
+const RATE_LIMIT_WINDOW_MS = 60_000; // 1 minuta
+const RATE_LIMIT_MAX = 10; // 10 požadavků za minutu na IP
+
+async function checkRateLimit(identifier: string): Promise<boolean> {
+  const windowStart = Date.now() - RATE_LIMIT_WINDOW_MS;
+  const key = `rate_limit:generate:${identifier}`;
+
+  // Používáme SQLite jako jednoduchý rate-limit store (bez extra deps)
   try {
-    const { query, outline } = await req.json();
-    if (!query) return NextResponse.json({ error: 'Query is required' }, { status: 400 });
+    sqlite.exec(`CREATE TABLE IF NOT EXISTS _rate_limits (key TEXT NOT NULL, ts INTEGER NOT NULL)`);
+    sqlite.prepare(`DELETE FROM _rate_limits WHERE ts < ?`).run(windowStart);
+    const row = sqlite.prepare(`SELECT COUNT(*) as c FROM _rate_limits WHERE key = ?`).get(key) as { c: number } | undefined;
+    if ((row?.c ?? 0) >= RATE_LIMIT_MAX) return false;
+    sqlite.prepare(`INSERT INTO _rate_limits (key, ts) VALUES (?, ?)`).run(key, Date.now());
+    return true;
+  } catch (e) {
+    console.error('Rate limit check failed:', e);
+    return true; // fail-open, neblokujeme kvůli chybě DB
+  }
+}
 
-    // Získáme session - anonymous není pro generování povoleno
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Pro generování se musíte přihlásit' }, { status: 401 });
-    }
+function getRequestIdentifier(req: Request, session: any): string {
+  const forwarded = req.headers.get('x-forwarded-for');
+  const ip = forwarded?.split(',')[0]?.trim() || 'unknown';
+  return session ? `user:${session.id}` : `ip:${ip}`;
+}
 
-    // Kontrola kreditů / premium / admin (admin a premium nemají limit)
-    const isAdmin = !!session.isAdmin;
-    const premium = isAdmin || await isPremium(session.id);
-    if (!premium) {
-      const credits = await getCreditStatus(session.id);
-      if (!credits.hasCredits) {
-        return NextResponse.json(
-          { 
-            error: 'Denní limit vyčerpán', 
-            upgrade: true,
-            message: 'Máte vyčerpaný denní limit 3 generování. Upgradujte na Premium pro neomezené generování.'
-          }, 
-          { status: 403 }
-        );
-      }
-    }
+// ============================================================
+// CACHE — AI odpovědi pro identické dotazy (SHA-256 hash)
+// ============================================================
+function computeQueryHash(query: string, outline?: string[], model?: string): string {
+  const payload = JSON.stringify({ query, outline: outline || [], model: model || 'default' });
+  return createHash('sha256').update(payload).digest('hex');
+}
 
-    // ============================================================
-    // 1. KNOWLEDGE RECALL: Prohledáme graf pro relevantní entity
-    // ============================================================
-    const relevantNodes = await db
-      .select()
-      .from(nodes)
-      .where(
-        or(
-          like(nodes.name, `%${query}%`),
-          like(nodes.content, `%${query}%`)
-        )
-      )
-      .limit(5);
+async function getCachedResponse(hash: string): Promise<any | null> {
+  try {
+    sqlite.exec(`CREATE TABLE IF NOT EXISTS _ai_cache (hash TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at INTEGER NOT NULL)`);
+    const row = sqlite.prepare(`SELECT payload FROM _ai_cache WHERE hash = ?`).get(hash) as { payload: string } | undefined;
+    if (!row) return null;
+    return JSON.parse(row.payload);
+  } catch (e) {
+    console.error('Cache read failed:', e);
+    return null;
+  }
+}
 
-    let knowledgeContext = '';
-    if (relevantNodes.length > 0) {
-      knowledgeContext = `
-EXISTUJÍCÍ ZNALOSTI Z VĚDOMOSTNÍ BÁZE (využij je, pokud souvisí s dotazem):
-${relevantNodes.map((n) => `- [${n.type}] ${n.name}: ${n.content ? n.content.substring(0, 200) : 'bez obsahu'}`).join('\n')}
-`;
-    }
+async function setCachedResponse(hash: string, payload: any): Promise<void> {
+  try {
+    sqlite.exec(`CREATE TABLE IF NOT EXISTS _ai_cache (hash TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at INTEGER NOT NULL)`);
+    sqlite.prepare(`INSERT OR REPLACE INTO _ai_cache (hash, payload, created_at) VALUES (?, ?, ?)`).run(hash, JSON.stringify(payload), Date.now());
+  } catch (e) {
+    console.error('Cache write failed:', e);
+  }
+}
 
-    const systemPrompt = `
+// ============================================================
+// AI FALLBACK — když LLM vrátí neplatný JSON
+// ============================================================
+function buildFallbackResponse(query: string): any {
+  return {
+    title: `Návod: ${query}`,
+    content: {
+      overview: `Toto je stručný návod k tématu **${query}**.`,
+      quickStart: ['Definujte cíl', 'Seberte potřebné informace', 'Postupujte krok za krokem'],
+      details: `## Detaily\n\nBohužel se nepodařilo vygenerovat plný obsah. Zkuste dotaz upřesnit nebo to zkusit znovu.`,
+      warnings: ['Obsah byl vygenerován jako záložní řešení.'],
+      troubleshooting: ['Zkuste zadat konkrétnější dotaz.'],
+    },
+    tags: ['návod', 'fallback'],
+    marketing: 'Návod vygenerovaný umělou inteligencí.',
+    stats: 'Záložní režim — AI nevrátila platný formát.',
+    entities: [],
+  };
+}
+
+async function callLLM(query: string, outline?: string[], relevantNodes: any[] = []): Promise<any> {
+  const apiKey = process.env.OLLAMA_API_KEY;
+  const model = process.env.LLM_MODEL || 'nemotron-3-super';
+
+  if (!apiKey) {
+    throw new Error('Missing OLLAMA_API_KEY in environment variables');
+  }
+
+  const knowledgeContext = relevantNodes.length
+    ? `EXISTUJÍCÍ ZNALOSTI Z VĚDOMOSTNÍ BÁZE (využij je, pokud souvisí s dotazem):\n${relevantNodes
+        .map((n) => `- [${n.type}] ${n.name}: ${n.content ? n.content.substring(0, 200) : 'bez obsahu'}`)
+        .join('\n')}`
+    : '';
+
+  const outlineBlock =
+    outline && Array.isArray(outline) && outline.length > 0
+      ? `PŘEDPŘIPRAVENÁ OSNOVA (dodrž ji jako kostru manuálu — rozveď každý bod do detailu):\n${outline.map((s, i) => `${i + 1}. ${s}`).join('\n')}`
+      : '';
+
+  const systemPrompt = `
 You are "Memotron 3 Super", the ultimate intelligence behind "Návod na Vše" (The Universal Manual).
 Your task is to create a professional, comprehensive, and beautifully structured user manual for any given input.
 
@@ -78,10 +126,7 @@ CORE GUIDELINES:
 
 ${knowledgeContext}
 
-${outline && Array.isArray(outline) && outline.length > 0 ? `
-PŘEDPŘIPRAVENÁ OSNOVA (dodrž ji jako kostru manuálu — rozveď každý bod do detailu):
-${outline.map((s, i) => `${i + 1}. ${s}`).join('\n')}
-` : ''}
+${outlineBlock}
 
 OUTPUT SCHEMA:
 Return ONLY a JSON object with the following structure:
@@ -113,66 +158,125 @@ CRITICAL:
 4. 'entities' pole definuje, jak tento manuál propojit s vědomostní bází.
 `;
 
-    const apiKey = process.env.OLLAMA_API_KEY;
-    const model = process.env.LLM_MODEL || 'nemotron-3-super';
+  const response = await fetch('https://api.ollama.com/api/generate', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model,
+      prompt: `Query: ${query}`,
+      system: systemPrompt,
+      stream: false,
+      format: 'json',
+      num_predict: 4000,
+    }),
+  });
 
-    if (!apiKey) {
-      throw new Error('Missing OLLAMA_API_KEY in environment variables');
+  if (!response.ok) {
+    const errorData = await response.text();
+    throw new Error(`Ollama Cloud API error: ${response.status} - ${errorData}`);
+  }
+
+  const data = await response.json();
+  const contentString = data.response;
+
+  try {
+    return JSON.parse(contentString);
+  } catch (e) {
+    console.error('JSON Parse Error. Raw response (prvních 500):', contentString.substring(0, 500));
+    console.error('JSON Parse Error. Délka response:', contentString.length);
+    throw new Error('AI returned invalid JSON format');
+  }
+}
+
+function sanitizeResponse(parsed: any, query: string): any {
+  return {
+    title: parsed.title || `Návod: ${query}`,
+    content: parsed.content || {
+      overview: '',
+      quickStart: [],
+      details: '',
+      warnings: [],
+      troubleshooting: [],
+    },
+    marketing: parsed.marketing || 'Návod vygenerovaný umělou inteligencí.',
+    stats: parsed.stats || 'Vygenerováno na Návod na Vše.',
+    tags: Array.isArray(parsed.tags) ? parsed.tags : [],
+    entities: Array.isArray(parsed.entities) ? parsed.entities : [],
+  };
+}
+
+// ============================================================
+// MAIN HANDLER
+// ============================================================
+export async function POST(req: Request) {
+  try {
+    const { query, outline } = await req.json();
+    if (!query || typeof query !== 'string') {
+      return NextResponse.json({ error: 'Query is required' }, { status: 400 });
     }
 
-    const response = await fetch('https://api.ollama.com/api/generate', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: model,
-        prompt: `Query: ${query}`,
-        system: systemPrompt,
-        stream: false,
-        format: 'json',
-        // Omezíme délku výstupu, aby se generování vešlo do Ollama timeoutu (300s).
-        // 4000 tokenů pokryje komplexní manuály, ale nezpůsobí timeout.
-        num_predict: 4000,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.text();
-      throw new Error(`Ollama Cloud API error: ${response.status} - ${errorData}`);
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: 'Pro generování se musíte přihlásit' }, { status: 401 });
     }
 
-    const data = await response.json();
-    const contentString = data.response;
-    
-    let parsed;
-    try {
-      parsed = JSON.parse(contentString);
-    } catch (e) {
-      console.error('JSON Parse Error. Raw response (prvních 500):', contentString.substring(0, 500));
-      console.error('JSON Parse Error. Délka response:', contentString.length);
-      throw new Error('AI returned invalid JSON format');
+    // Rate limit
+    const identifier = getRequestIdentifier(req, session);
+    const allowed = await checkRateLimit(identifier);
+    if (!allowed) {
+      return NextResponse.json({ error: 'Příliš mnoho požadavků. Zkuste to za chvíli.' }, { status: 429 });
     }
 
-    // Sanitizace: zajistíme, že povinné fieldy mají default hodnoty (AI je nemusí vždy vrátit)
-    parsed = {
-      title: parsed.title || 'Návod',
-      content: parsed.content || { overview: '', quickStart: [], details: '', warnings: [], troubleshooting: [] },
-      marketing: parsed.marketing || 'Návod vygenerovaný umělou inteligencí.',
-      stats: parsed.stats || 'Vygenerováno na Návod na Vše.',
-      tags: Array.isArray(parsed.tags) ? parsed.tags : [],
-      entities: Array.isArray(parsed.entities) ? parsed.entities : [],
-    };
+    // Credits
+    const isAdmin = !!session.isAdmin;
+    const premium = isAdmin || (await isPremium(session.id));
+    if (!premium) {
+      const credits = await getCreditStatus(session.id);
+      if (!credits.hasCredits) {
+        return NextResponse.json(
+          {
+            error: 'Denní limit vyčerpán',
+            upgrade: true,
+            message: 'Máte vyčerpaný denní limit 3 generování. Upgradujte na Premium pro neomezené generování.',
+          },
+          { status: 403 }
+        );
+      }
+    }
 
-    // Spotřebujeme kredit (pouze pro free, admin/premium ne)
+    // Knowledge recall
+    const relevantNodes = await db
+      .select()
+      .from(nodes)
+      .where(or(like(nodes.name, `%${query}%`), like(nodes.content, `%${query}%`)))
+      .limit(5);
+
+    // Cache
+    const queryHash = computeQueryHash(query, outline, process.env.LLM_MODEL);
+    let cached = await getCachedResponse(queryHash);
+
+    let parsed: any;
+    if (cached) {
+      parsed = cached;
+    } else {
+      try {
+        parsed = await callLLM(query, outline, relevantNodes);
+        parsed = sanitizeResponse(parsed, query);
+        await setCachedResponse(queryHash, parsed);
+      } catch (aiError: any) {
+        console.error('AI call failed, using fallback:', aiError.message);
+        parsed = buildFallbackResponse(query);
+      }
+    }
+
     if (!premium) {
       await consumeCredit(session.id);
     }
 
-    // ============================================================
-    // 2. ULOŽENÍ DO GRAFU (nodes + edges)
-    // ============================================================
+    // Save to graph
     const nodeId = randomUUID();
     const metadata = JSON.stringify({
       marketing: parsed.marketing,
@@ -187,25 +291,14 @@ CRITICAL:
       type: 'MANUAL',
       name: parsed.title,
       content: JSON.stringify(parsed.content),
-      metadata: metadata,
+      metadata,
       isPublic: true,
       status: 'published',
       score: 0,
       viewCount: 0,
     });
 
-    // Zpětná kompatibilita: uložíme i do manuals (pro likes/comments)
-    const [insertedManual] = await db.insert(manuals).values({
-      title: parsed.title,
-      content: JSON.stringify(parsed.content),
-      marketing: parsed.marketing,
-      stats: parsed.stats,
-      userId: session.id,
-    }).returning();
-
-    // ============================================================
-    // 3. TAGY + ENTITY (vytvoření edges)
-    // ============================================================
+    // Tags
     if (parsed.tags && Array.isArray(parsed.tags)) {
       for (const tagName of parsed.tags) {
         let tag = await db.select().from(tags).where(eq(tags.name, tagName)).get();
@@ -213,10 +306,6 @@ CRITICAL:
           const [newTag] = await db.insert(tags).values({ name: tagName }).returning();
           tag = newTag;
         }
-        await db.insert(manualTags).values({
-          manualId: insertedManual.id,
-          tagId: tag.id,
-        });
         await db.insert(nodeTags).values({
           nodeId: nodeId,
           tagId: tag.id,
@@ -224,7 +313,7 @@ CRITICAL:
       }
     }
 
-    // Vytvoření edges z entities
+    // Entities → edges
     if (parsed.entities && Array.isArray(parsed.entities)) {
       for (const entity of parsed.entities) {
         let targetNode = await db.select().from(nodes).where(eq(nodes.name, entity.name)).get();
@@ -255,20 +344,21 @@ CRITICAL:
       }
     }
 
-    // Zjistíme zbývající kredity
     const creditsAfter = !premium ? await getCreditStatus(session.id) : null;
 
     return NextResponse.json({
       ...parsed,
-      id: insertedManual.id,
       nodeId,
       credits: creditsAfter,
     });
   } catch (error: any) {
     console.error('Generation Error:', error);
-    return NextResponse.json({ 
-      error: 'Failed to generate manual', 
-      details: error.message 
-    }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: 'Failed to generate manual',
+        details: error.message,
+      },
+      { status: 500 }
+    );
   }
 }
