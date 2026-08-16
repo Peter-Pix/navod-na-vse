@@ -5,6 +5,7 @@ import { eq, like, or } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { randomUUID, createHash } from 'crypto';
 import { getSession } from '@/lib/auth/session';
+import { callOllama } from '@/lib/llm';
 import { getCreditStatus, consumeCredit, isPremium } from '@/lib/credits';
 
 // ============================================================
@@ -87,12 +88,7 @@ function buildFallbackResponse(query: string): any {
 }
 
 async function callLLM(query: string, outline?: string[], relevantNodes: any[] = []): Promise<any> {
-  const apiKey = process.env.OLLAMA_API_KEY;
   const model = process.env.LLM_MODEL || 'nemotron-3-super';
-
-  if (!apiKey) {
-    throw new Error('Missing OLLAMA_API_KEY in environment variables');
-  }
 
   const knowledgeContext = relevantNodes.length
     ? `EXISTUJÍCÍ ZNALOSTI Z VĚDOMOSTNÍ BÁZE (využij je, pokud souvisí s dotazem):\n${relevantNodes
@@ -158,28 +154,14 @@ CRITICAL:
 4. 'entities' pole definuje, jak tento manuál propojit s vědomostní bází.
 `;
 
-  const response = await fetch('https://api.ollama.com/api/generate', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      prompt: `Query: ${query}`,
-      system: systemPrompt,
-      stream: false,
-      format: 'json',
-      num_predict: 4000,
-    }),
+  const data = await callOllama({
+    model,
+    prompt: `Query: ${query}`,
+    system: systemPrompt,
+    format: 'json',
+    numPredict: 4000,
+    stream: false,
   });
-
-  if (!response.ok) {
-    const errorData = await response.text();
-    throw new Error(`Ollama Cloud API error: ${response.status} - ${errorData}`);
-  }
-
-  const data = await response.json();
   const contentString = data.response;
 
   try {

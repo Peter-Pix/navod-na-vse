@@ -2,22 +2,45 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Header from '@/components/Header';
-import MarkdownRenderer from '@/components/MarkdownRenderer';
+import ManualView, { type ManualContent } from '@/components/ManualView';
 import Link from 'next/link';
 
-// Odstraní úvodní číslo z kroku ("1. text", "1) text", "1 - text" → "text")
-function cleanStep(step: string): string {
-  return step.replace(/^\s*\d+[\s.)-]+\s*/, '').trim();
+interface Author {
+  id: number;
+  username: string;
+}
+
+interface Comment {
+  id: number;
+  text: string;
+  createdAt: string;
+  author: Author | null;
+}
+
+interface NodeDetail {
+  id: string;
+  title: string;
+  content: ManualContent;
+  metadata: { marketing?: string } | null;
+  createdAt: string;
+  viewCount: number;
+  votes: number;
+  userVote: number | null;
+  author: Author | null;
+  comments: Comment[];
+  tags: string[];
+  related: { id: string; name: string; relation: string }[];
 }
 
 export default function NodeDetailPage() {
   const params = useParams();
   const id = params?.id as string;
 
-  const [node, setNode] = useState<any>(null);
+  const [node, setNode] = useState<NodeDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [commentText, setCommentText] = useState('');
+  const [commentError, setCommentError] = useState('');
 
   useEffect(() => {
     if (id) fetchNode();
@@ -48,13 +71,14 @@ export default function NodeDetailPage() {
       if (!res.ok) throw new Error('Hlasování selhalo');
       fetchNode();
     } catch (err: any) {
-      alert(err.message);
+      setCommentError(err.message);
     }
   };
 
   const handleComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!commentText.trim()) return;
+    setCommentError('');
     try {
       const res = await fetch('/api/comments', {
         method: 'POST',
@@ -66,7 +90,7 @@ export default function NodeDetailPage() {
       setCommentText('');
       fetchNode();
     } catch (err: any) {
-      alert(err.message);
+      setCommentError(err.message);
     }
   };
 
@@ -128,70 +152,31 @@ export default function NodeDetailPage() {
             </div>
           )}
 
-          <div className="bg-white border-2 border-slate-900 p-6 md:p-10 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] space-y-12">
-            {/* Úvod */}
-            <section>
-              <h3 className="text-sm font-black uppercase text-slate-900 tracking-wider mb-4">Úvod</h3>
-              <MarkdownRenderer content={node.content.overview} />
-            </section>
+          <ManualView title={node.title} content={node.content} tags={node.tags} />
 
-            {/* Rychlý start — číslované kroky (čísla 3× menší) */}
-            <section>
-              <h3 className="text-sm font-black uppercase text-slate-900 tracking-wider mb-4">Rychlý start</h3>
-              <div className="space-y-3">
-                {node.content.quickStart.map((step: string, i: number) => (
-                  <div key={i} className="flex gap-3 items-start">
-                    <span className="flex-shrink-0 w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center text-[8px] font-bold mt-1">
-                      {i + 1}
-                    </span>
-                    <div className="flex-1">
-                      <MarkdownRenderer content={cleanStep(step)} />
-                    </div>
-                  </div>
+          {node.related && node.related.length > 0 && (
+            <div className="mt-8 bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+              <h3 className="text-sm font-black uppercase text-slate-900 tracking-wider mb-4">Související</h3>
+              <div className="flex flex-wrap gap-2">
+                {node.related.map((r) => (
+                  <Link
+                    key={r.id}
+                    href={`/n/${r.id}`}
+                    className="px-3 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-700 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition-colors"
+                  >
+                    {r.name}
+                  </Link>
                 ))}
               </div>
-            </section>
-
-            {/* Podrobný návod */}
-            <section>
-              <h3 className="text-sm font-black uppercase text-slate-900 tracking-wider mb-4">Podrobný návod</h3>
-              <MarkdownRenderer content={node.content.details} />
-            </section>
-
-            {/* Varování a řešení problémů */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <section className="p-5 bg-red-50 border border-red-200 rounded-xl">
-                <h3 className="text-sm font-black uppercase text-red-700 tracking-wider mb-3">Varování</h3>
-                <ul className="space-y-2.5 text-sm text-red-800">
-                  {node.content.warnings.map((w: string, i: number) => (
-                    <li key={i} className="flex gap-2">
-                      <span className="text-red-500 mt-0.5">•</span>
-                      <div className="flex-1"><MarkdownRenderer content={w} /></div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-              <section className="p-5 bg-green-50 border border-green-200 rounded-xl">
-                <h3 className="text-sm font-black uppercase text-green-700 tracking-wider mb-3">Řešení problémů</h3>
-                <ul className="space-y-2.5 text-sm text-green-800">
-                  {node.content.troubleshooting.map((t: string, i: number) => (
-                    <li key={i} className="flex gap-2">
-                      <span className="text-green-500 mt-0.5">•</span>
-                      <div className="flex-1"><MarkdownRenderer content={t} /></div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
             </div>
-          </div>
+          )}
 
-          {/* Komentáře */}
           <div className="mt-12">
             <div className="flex items-center gap-2 mb-5">
               <span className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center text-sm">💬</span>
               <h3 className="text-lg font-black uppercase">Komentáře ({node.comments?.length || 0})</h3>
             </div>
-            
+
             <form onSubmit={handleComment} className="mb-6 bg-white border-2 border-slate-900 rounded-xl p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
               <textarea
                 value={commentText}
@@ -200,6 +185,7 @@ export default function NodeDetailPage() {
                 className="w-full p-3 border-2 border-slate-200 focus:border-blue-500 outline-none rounded-lg resize-none"
                 rows={3}
               />
+              {commentError && <p className="text-red-600 text-xs mt-2">⚠️ {commentError}</p>}
               <div className="flex justify-end mt-3">
                 <button
                   type="submit"
@@ -211,7 +197,7 @@ export default function NodeDetailPage() {
             </form>
 
             <div className="space-y-4">
-              {node.comments?.map((comment: any) => (
+              {node.comments?.map((comment) => (
                 <div key={comment.id} className="bg-white border border-slate-200 rounded-xl p-4">
                   <div className="flex items-center gap-2 mb-2">
                     <span className="w-6 h-6 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
