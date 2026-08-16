@@ -40,7 +40,7 @@ export default function Home() {
 
   const fetchFeatured = async () => {
     try {
-      const res = await fetch('/api/feed?sort=best&limit=6');
+      const res = await fetch('/api/feed?sort=featured&limit=6');
       if (res.ok) {
         const data = await res.json();
         setFeatured(data.feed || []);
