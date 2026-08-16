@@ -1,5 +1,6 @@
 "use client";
 import { useState } from 'react';
+import { getErrorMessage } from '@/lib/errors';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -35,8 +36,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
       if (!res.ok) throw new Error(data.error || 'Chyba');
       onSuccess();
       onClose();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -99,7 +100,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
 
         <button
           type="button"
-          onClick={() => { window.location.href = '/api/auth/google'; }}
+          onClick={() => { window.location.href = '/api/auth/google'; }} // eslint-disable-line @next/next/no-location-assign-relative-destination
           className="btn btn-ghost w-full"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">

@@ -9,6 +9,7 @@ interface User {
   username: string;
   email: string;
   plan: string;
+  isAdmin?: boolean;
 }
 
 export default function Header() {
@@ -33,6 +34,7 @@ export default function Header() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchUser();
   }, []);
 

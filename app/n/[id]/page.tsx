@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import Header from '@/components/Header';
 import ManualView, { type ManualContent } from '@/components/ManualView';
 import Link from 'next/link';
+import { getErrorMessage } from '@/lib/errors';
 
 interface Author {
   id: number;
@@ -42,10 +43,6 @@ export default function NodeDetailPage() {
   const [commentText, setCommentText] = useState('');
   const [commentError, setCommentError] = useState('');
 
-  useEffect(() => {
-    if (id) fetchNode();
-  }, [id]);
-
   const fetchNode = async () => {
     setLoading(true);
     try {
@@ -53,12 +50,18 @@ export default function NodeDetailPage() {
       if (!res.ok) throw new Error('Návod nenalezen');
       const data = await res.json();
       setNode(data);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (id) fetchNode();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   const handleVote = async (value: number) => {
     try {
@@ -70,8 +73,8 @@ export default function NodeDetailPage() {
       });
       if (!res.ok) throw new Error('Hlasování selhalo');
       fetchNode();
-    } catch (err: any) {
-      setCommentError(err.message);
+    } catch (err: unknown) {
+      setCommentError(getErrorMessage(err));
     }
   };
 
@@ -89,8 +92,8 @@ export default function NodeDetailPage() {
       if (!res.ok) throw new Error('Komentář se nepodařilo přidat');
       setCommentText('');
       fetchNode();
-    } catch (err: any) {
-      setCommentError(err.message);
+    } catch (err: unknown) {
+      setCommentError(getErrorMessage(err));
     }
   };
 
@@ -147,7 +150,7 @@ export default function NodeDetailPage() {
 
         {node.metadata?.marketing && (
           <div className="card p-5 border-l-4 border-l-[var(--accent-tech)] mb-6">
-            <p className="text-sm text-[var(--text-secondary)] italic">„{node.metadata.marketing}"</p>
+            <p className="text-sm text-[var(--text-secondary)] italic">&ldquo;{node.metadata.marketing}&rdquo;</p>
           </div>
         )}
 

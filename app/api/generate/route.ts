@@ -2,11 +2,32 @@ import { NextResponse } from 'next/server';
 import { db, sqlite } from '@/db';
 import { nodes, edges, tags, nodeTags } from '@/db/schema';
 import { eq, like, or } from 'drizzle-orm';
-import { cookies } from 'next/headers';
 import { randomUUID, createHash } from 'crypto';
 import { getSession } from '@/lib/auth/session';
 import { callOllama } from '@/lib/llm';
 import { getCreditStatus, consumeCredit, isPremium } from '@/lib/credits';
+import { getErrorMessage } from '@/lib/errors';
+
+interface GeneratedManual {
+  title: string;
+  content: {
+    overview: string;
+    quickStart: string[];
+    details: string;
+    warnings: string[];
+    troubleshooting: string[];
+  };
+  marketing: string;
+  stats: string;
+  tags: string[];
+  entities: { name: string; type: string; relation: string }[];
+}
+
+interface RelevantNode {
+  type: string;
+  name: string;
+  content: string | null;
+}
 
 // ============================================================
 // RATE LIMITING — SQLite-backed per IP / per user
@@ -59,7 +80,7 @@ async function consumeGuestCredit(identifier: string): Promise<void> {
   }
 }
 
-function getRequestIdentifier(req: Request, session: any): string {
+function getRequestIdentifier(req: Request, session: { id: number } | null): string {
   const forwarded = req.headers.get('x-forwarded-for');
   const ip = forwarded?.split(',')[0]?.trim() || 'unknown';
   return session ? `user:${session.id}` : `ip:${ip}`;
@@ -73,7 +94,7 @@ function computeQueryHash(query: string, outline?: string[], model?: string): st
   return createHash('sha256').update(payload).digest('hex');
 }
 
-async function getCachedResponse(hash: string): Promise<any | null> {
+async function getCachedResponse(hash: string): Promise<GeneratedManual | null> {
   try {
     sqlite.exec(`CREATE TABLE IF NOT EXISTS _ai_cache (hash TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at INTEGER NOT NULL)`);
     const row = sqlite.prepare(`SELECT payload FROM _ai_cache WHERE hash = ?`).get(hash) as { payload: string } | undefined;
@@ -85,7 +106,7 @@ async function getCachedResponse(hash: string): Promise<any | null> {
   }
 }
 
-async function setCachedResponse(hash: string, payload: any): Promise<void> {
+async function setCachedResponse(hash: string, payload: GeneratedManual): Promise<void> {
   try {
     sqlite.exec(`CREATE TABLE IF NOT EXISTS _ai_cache (hash TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at INTEGER NOT NULL)`);
     sqlite.prepare(`INSERT OR REPLACE INTO _ai_cache (hash, payload, created_at) VALUES (?, ?, ?)`).run(hash, JSON.stringify(payload), Date.now());
@@ -97,7 +118,7 @@ async function setCachedResponse(hash: string, payload: any): Promise<void> {
 // ============================================================
 // AI FALLBACK — když LLM vrátí neplatný JSON
 // ============================================================
-function buildFallbackResponse(query: string): any {
+function buildFallbackResponse(query: string): GeneratedManual {
   return {
     title: `Návod: ${query}`,
     content: {
@@ -114,7 +135,7 @@ function buildFallbackResponse(query: string): any {
   };
 }
 
-async function callLLM(query: string, outline?: string[], relevantNodes: any[] = []): Promise<any> {
+async function callLLM(query: string, outline?: string[], relevantNodes: RelevantNode[] = []): Promise<GeneratedManual> {
   const model = process.env.LLM_MODEL || 'nemotron-3-super';
 
   const knowledgeContext = relevantNodes.length
@@ -192,15 +213,15 @@ CRITICAL:
   const contentString = data.response;
 
   try {
-    return JSON.parse(contentString);
-  } catch (e) {
+    return JSON.parse(contentString) as GeneratedManual;
+  } catch {
     console.error('JSON Parse Error. Raw response (prvních 500):', contentString.substring(0, 500));
     console.error('JSON Parse Error. Délka response:', contentString.length);
     throw new Error('AI returned invalid JSON format');
   }
 }
 
-function sanitizeResponse(parsed: any, query: string): any {
+function sanitizeResponse(parsed: Partial<GeneratedManual>, query: string): GeneratedManual {
   return {
     title: parsed.title || `Návod: ${query}`,
     content: parsed.content || {
@@ -281,9 +302,9 @@ export async function POST(req: Request) {
 
     // Cache
     const queryHash = computeQueryHash(query, outline, process.env.LLM_MODEL);
-    let cached = await getCachedResponse(queryHash);
+    const cached = await getCachedResponse(queryHash);
 
-    let parsed: any;
+    let parsed: GeneratedManual;
     if (cached) {
       parsed = cached;
     } else {
@@ -291,8 +312,8 @@ export async function POST(req: Request) {
         parsed = await callLLM(query, outline, relevantNodes);
         parsed = sanitizeResponse(parsed, query);
         await setCachedResponse(queryHash, parsed);
-      } catch (aiError: any) {
-        console.error('AI call failed, using fallback:', aiError.message);
+      } catch (aiError: unknown) {
+        console.error('AI call failed, using fallback:', getErrorMessage(aiError));
         parsed = buildFallbackResponse(query);
       }
     }
@@ -380,12 +401,12 @@ export async function POST(req: Request) {
       nodeId,
       credits: creditsAfter,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Generation Error:', error);
     return NextResponse.json(
       {
         error: 'Failed to generate manual',
-        details: error.message,
+        details: getErrorMessage(error),
       },
       { status: 500 }
     );

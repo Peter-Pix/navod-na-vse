@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Header from '@/components/Header';
 import Link from 'next/link';
+import { getErrorMessage } from '@/lib/errors';
 
 interface FeedItem {
   id: string;
@@ -20,10 +21,6 @@ export default function FeedPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    fetchFeed();
-  }, [sort]);
-
   const fetchFeed = async () => {
     setLoading(true);
     try {
@@ -31,12 +28,18 @@ export default function FeedPage() {
       if (!res.ok) throw new Error('Chyba při načítání feedu');
       const data = await res.json();
       setFeed(data.feed);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchFeed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sort]);
 
   const handleVote = async (nodeId: string, value: number) => {
     try {
@@ -48,8 +51,8 @@ export default function FeedPage() {
       });
       if (!res.ok) throw new Error('Hlasování selhalo');
       fetchFeed();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
     }
   };
 

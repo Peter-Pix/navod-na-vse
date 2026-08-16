@@ -4,6 +4,7 @@ import { users, userCredits } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { hashPassword } from '@/lib/auth/password';
 import { createSession } from '@/lib/auth/session';
+import { getErrorMessage } from '@/lib/errors';
 
 export async function POST(req: Request) {
   try {
@@ -56,8 +57,8 @@ export async function POST(req: Request) {
       email: newUser.email,
       plan: newUser.plan,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Register Error:', error);
-    return NextResponse.json({ error: 'Registrace selhala', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Registrace selhala', details: getErrorMessage(error) }, { status: 500 });
   }
 }

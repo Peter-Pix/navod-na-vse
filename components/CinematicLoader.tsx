@@ -155,19 +155,17 @@ export default function CinematicLoader({ query = '', steps = [] }: CinematicLoa
     return () => window.clearTimeout(timer);
   }, [stageDuration, stages.length]);
 
-  // Floating particles (memoized to avoid restart jank)
-  const particles = useMemo(
-    () =>
-      Array.from({ length: 28 }, (_, i) => ({
-        id: i,
-        left: Math.random() * 100,
-        size: 2 + Math.random() * 5,
-        delay: Math.random() * 6,
-        duration: 8 + Math.random() * 10,
-        drift: (Math.random() - 0.5) * 50,
-        opacity: 0.3 + Math.random() * 0.4,
-      })),
-    []
+  // Floating particles (lazy init — vygeneruje se jen jednou)
+  const [particles] = useState(() =>
+    Array.from({ length: 28 }, (_, i) => ({
+      id: i,
+      left: Math.random() * 100,
+      size: 2 + Math.random() * 5,
+      delay: Math.random() * 6,
+      duration: 8 + Math.random() * 10,
+      drift: (Math.random() - 0.5) * 50,
+      opacity: 0.3 + Math.random() * 0.4,
+    }))
   );
 
   return (

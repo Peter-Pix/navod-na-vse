@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { nodeVotes, nodes } from '@/db/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { getSession } from '@/lib/auth/session';
+import { getErrorMessage } from '@/lib/errors';
 
 export async function POST(req: Request) {
   try {
@@ -67,8 +68,8 @@ export async function POST(req: Request) {
       value,
       totalScore: Number(voteSum?.sum || 0),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Vote Error:', error);
-    return NextResponse.json({ error: 'Hlasování selhalo', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Hlasování selhalo', details: getErrorMessage(error) }, { status: 500 });
   }
 }

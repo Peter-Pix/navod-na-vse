@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { nodes, users, nodeVotes, nodeTags, tags } from '@/db/schema';
 import { eq, desc, asc, sql, inArray, and } from 'drizzle-orm';
 import { getSession } from '@/lib/auth/session';
+import { getErrorMessage } from '@/lib/errors';
 
 export async function GET(req: Request) {
   try {
@@ -71,8 +72,8 @@ export async function GET(req: Request) {
     );
 
     return NextResponse.json({ feed, sort, limit, offset });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Feed Error:', error);
-    return NextResponse.json({ error: 'Chyba feedu', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Chyba feedu', details: getErrorMessage(error) }, { status: 500 });
   }
 }

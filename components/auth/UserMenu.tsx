@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 
 interface UserMenuProps {
-  user: { id: number; username: string; email: string; plan: string } | null;
+  user: { id: number; username: string; email: string; plan: string; isAdmin?: boolean } | null;
   onLoginClick: () => void;
   onLogout: () => void;
 }
@@ -42,6 +42,11 @@ export default function UserMenu({ user, onLoginClick, onLogout }: UserMenuProps
           <Link href="/feed" className="block p-3 text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]">
             Prozkoumat
           </Link>
+          {user.isAdmin && (
+            <Link href="/admin" className="block p-3 text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]">
+              Administrace
+            </Link>
+          )}
           <button
             onClick={() => { onLogout(); setOpen(false); }}
             className="w-full text-left p-3 text-sm text-[var(--danger)] hover:bg-[var(--danger-soft)]"

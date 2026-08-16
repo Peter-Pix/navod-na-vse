@@ -4,6 +4,7 @@ import Header from '@/components/Header';
 import CinematicLoader from '@/components/CinematicLoader';
 import ManualView, { type ManualContent } from '@/components/ManualView';
 import Link from 'next/link';
+import { getErrorMessage } from '@/lib/errors';
 
 interface GeneratedManual {
   title: string;
@@ -35,10 +36,6 @@ export default function Home() {
   const [outlineSteps, setOutlineSteps] = useState<string[]>([]);
   const [featured, setFeatured] = useState<FeaturedItem[]>([]);
 
-  useEffect(() => {
-    fetchFeatured();
-  }, []);
-
   const fetchFeatured = async () => {
     try {
       const res = await fetch('/api/feed?sort=featured&limit=6');
@@ -50,6 +47,11 @@ export default function Home() {
       // featured je volitelné
     }
   };
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchFeatured();
+  }, []);
 
   const generateManual = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,8 +89,8 @@ export default function Home() {
       if (!res.ok) throw new Error(data.error || data.message || 'Chyba generování');
       setManual(data);
       setCredits(data.credits);
-    } catch (err: any) {
-      setError(err.message || 'Něco se pokazilo');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err) || 'Něco se pokazilo');
     } finally {
       setLoading(false);
     }
@@ -188,7 +190,7 @@ export default function Home() {
           <section className="max-w-3xl mx-auto px-4 pb-16 fade-in">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
               <div className="md:col-span-2 card p-5 border-l-4 border-l-[var(--accent-tech)]">
-                <p className="text-sm text-[var(--text-secondary)] italic">„{manual.marketing}"</p>
+                <p className="text-sm text-[var(--text-secondary)] italic">&ldquo;{manual.marketing}&rdquo;</p>
               </div>
               <div className="card p-5 border-l-4 border-l-[var(--accent-warm)] flex items-center">
                 <p className="text-xs font-semibold text-[var(--text-secondary)]">📈 {manual.stats}</p>

@@ -4,6 +4,7 @@ import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { verifyPassword } from '@/lib/auth/password';
 import { createSession } from '@/lib/auth/session';
+import { getErrorMessage } from '@/lib/errors';
 
 export async function POST(req: Request) {
   try {
@@ -38,8 +39,8 @@ export async function POST(req: Request) {
       email: user.email,
       plan: user.plan,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Login Error:', error);
-    return NextResponse.json({ error: 'Přihlášení selhalo', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Přihlášení selhalo', details: getErrorMessage(error) }, { status: 500 });
   }
 }

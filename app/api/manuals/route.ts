@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { nodes, nodeTags, tags } from '@/db/schema';
-import { eq, like, or } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
+import { getErrorMessage } from '@/lib/errors';
 
 export async function GET(req: Request) {
   try {
@@ -43,8 +44,8 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.json(result);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Manuals API Error:', error);
-    return NextResponse.json({ error: 'Chyba při načítání manuálů', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Chyba při načítání manuálů', details: getErrorMessage(error) }, { status: 500 });
   }
 }

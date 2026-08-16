@@ -14,7 +14,7 @@ export interface OllamaGenerateOptions {
 
 export interface OllamaGenerateResult {
   response: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export function getApiKey(): string {

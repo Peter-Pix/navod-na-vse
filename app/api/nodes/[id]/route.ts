@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { nodes, users, nodeVotes, comments, edges, nodeTags, nodeVersions, tags } from '@/db/schema';
-import { eq, or, sql, inArray } from 'drizzle-orm';
+import { eq, or, sql } from 'drizzle-orm';
 import { getSession } from '@/lib/auth/session';
+import { getErrorMessage } from '@/lib/errors';
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -95,9 +96,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       tags: nodeTagRows.map((t) => t.name),
       related,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Node Detail Error:', error);
-    return NextResponse.json({ error: 'Chyba při načítání', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Chyba při načítání', details: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -123,8 +124,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     await db.delete(nodes).where(eq(nodes.id, id));
 
     return NextResponse.json({ ok: true, message: 'Návod smazán' });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Node Delete Error:', error);
-    return NextResponse.json({ error: 'Chyba při mazání', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Chyba při mazání', details: getErrorMessage(error) }, { status: 500 });
   }
 }

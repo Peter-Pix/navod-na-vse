@@ -3,6 +3,7 @@ import { getSession } from '@/lib/auth/session';
 import { callOllama } from '@/lib/llm';
 import { sqlite } from '@/db';
 import { createHash } from 'crypto';
+import { getErrorMessage } from '@/lib/errors';
 
 const OUTLINE_MODEL = process.env.OUTLINE_MODEL || 'gemma4:31b';
 
@@ -88,8 +89,8 @@ Jen body, žádný úvod ani závěr.`;
     setCachedOutline(hash, steps);
 
     return NextResponse.json({ steps, model: OUTLINE_MODEL });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Outline Error:', error);
-    return NextResponse.json({ error: 'Chyba při generování osnovy', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Chyba při generování osnovy', details: getErrorMessage(error) }, { status: 500 });
   }
 }
